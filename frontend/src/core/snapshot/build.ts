@@ -1,0 +1,209 @@
+/**
+ * Build a SnapshotBundle from the canonical database for a set of conversations and a date range.
+ * Pure TS over sql.js: runs in the worker and in tests.
+ */
+import type { Database, SqlValue } from 'sql.js';
+import { mergeEmojiCounts } from '../emoji';
+import { computeAnalytics, computeIndividualStats, messageScope } from '../metrics';
+import { all, placeholders } from '../sql';
+import type { CustomAwardDef, Filters, IndividualStatsData } from '../types';
+import { SNAPSHOT_SCHEMA_VERSION, type SnapshotBundle, type SnapshotCube, type SnapshotPerson } from './types';
+
+export interface SnapshotOptions {
+  filters: Filters;
+  title: string;
+  subtitle?: string;
+  customAwards?: CustomAwardDef[];
+  /** Award keys to leave out. */
+  disabledAwards?: string[];
+  /** Real person id (ACI) -> name to show in the snapshot. */
+  nameOverrides?: Record<string, string>;
+  /** Include each person's most-reacted-to message as a quote. Off by default. */
+  includePopularMessages?: boolean;
+  /** Real person ids whose popular message must be left out even when quotes are included. */
+  excludedPopularMessages?: string[];
+  /** Real person id -> blurb text. */
+  blurbs?: Record<string, string>;
+}
+
+/** The snapshot plus the mapping back to real ids (kept by the builder UI, never exported). */
+export interface BuiltSnapshot {
+  bundle: SnapshotBundle;
+  realIdByPersonId: Record<string, string>;
+}
+
+export function buildSnapshot(db: Database, opts: SnapshotOptions): BuiltSnapshot {
+  const f = opts.filters;
+  if (!f.conversationIds?.length) throw new Error('Pick at least one conversation for the snapshot.');
+
+  // Apply name overrides inside a savepoint so every metric sees them, then roll back.
+  db.run('SAVEPOINT snapshot_names');
+  try {
+    for (const [id, name] of Object.entries(opts.nameOverrides ?? {})) {
+      if (name.trim()) db.run('UPDATE person SET display_name = ? WHERE id = ?', [name.trim(), id]);
+    }
+    return build(db, opts);
+  } finally {
+    db.run('ROLLBACK TO snapshot_names');
+    db.run('RELEASE snapshot_names');
+  }
+}
+
+function build(db: Database, opts: SnapshotOptions): BuiltSnapshot {
+  const f = opts.filters;
+  const s = messageScope(f);
+
+  // People in scope: anyone who sent a message or reacted, ordered by messages sent.
+  const people = all<{ id: string; name: string; messages: number; given: number; received: number }>(
+    db,
+    `WITH scoped AS (SELECT m.* FROM message m WHERE ${s.sql}),
+          rx AS (
+            SELECT r.reactor_id, m.author_id FROM reaction r JOIN message m ON m.id = r.message_id
+            WHERE m.conversation_id IN ${placeholders(f.conversationIds!.length)}
+              ${f.startMs != null ? 'AND r.reacted_at >= ?' : ''} ${f.endMs != null ? 'AND r.reacted_at <= ?' : ''}
+          )
+     SELECT p.id, p.display_name AS name,
+            (SELECT COUNT(*) FROM scoped WHERE author_id = p.id) AS messages,
+            (SELECT COUNT(*) FROM rx WHERE reactor_id = p.id) AS given,
+            (SELECT COUNT(*) FROM rx WHERE author_id = p.id AND reactor_id != p.id) AS received
+     FROM person p
+     WHERE p.id IN (SELECT author_id FROM scoped) OR p.id IN (SELECT reactor_id FROM rx)
+     ORDER BY messages DESC, given DESC, p.display_name`,
+    [...s.params, ...f.conversationIds!, ...(f.startMs != null ? [f.startMs] : []), ...(f.endMs != null ? [f.endMs] : [])],
+  );
+  const pid = new Map<string, string>();
+  const snapshotPeople: SnapshotPerson[] = people.map((p, i) => {
+    pid.set(p.id, `p${i + 1}`);
+    return { id: `p${i + 1}`, name: p.name, messages: p.messages, reactionsGiven: p.given, reactionsReceived: p.received };
+  });
+  const realIdByPersonId = Object.fromEntries([...pid.entries()].map(([real, p]) => [p, real]));
+  const index = new Map(people.map((p, i) => [p.id, i]));
+
+  // Analytics, sanitised: pseudonymous ids only.
+  const analytics = computeAnalytics(db, f, { customAwards: opts.customAwards });
+  const cid = new Map<string, string>();
+  analytics.all_conversations = analytics.all_conversations.map((c, i) => {
+    cid.set(c.id, `c${i + 1}`);
+    return { ...c, id: `c${i + 1}` };
+  });
+  analytics.userNamesById = Object.fromEntries(snapshotPeople.map((p) => [p.id, p.name]));
+  for (const key of opts.disabledAwards ?? []) delete analytics.awards[key];
+  for (const award of Object.values(analytics.awards)) {
+    award.winnerId = award.winnerId ? pid.get(award.winnerId) ?? null : null;
+  }
+
+  // Individual stats (quotes only when opted in and not excluded).
+  const excluded = new Set(opts.excludedPopularMessages ?? []);
+  const individual: Record<string, IndividualStatsData> = {};
+  for (const p of people) {
+    const stats = computeIndividualStats(db, p.id, f);
+    if (!opts.includePopularMessages || excluded.has(p.id)) stats.mostPopularMessage = null;
+    individual[pid.get(p.id)!] = stats;
+  }
+
+  const blurbs: Record<string, string> = {};
+  for (const [real, text] of Object.entries(opts.blurbs ?? {})) {
+    if (pid.has(real) && text.trim()) blurbs[pid.get(real)!] = text.trim();
+  }
+
+  const conversations = all<{ id: string; name: string; members: number }>(
+    db,
+    `SELECT c.id, c.name, (SELECT COUNT(*) FROM conversation_member cm WHERE cm.conversation_id = c.id) AS members
+     FROM conversation c WHERE c.id IN ${placeholders(f.conversationIds!.length)}`,
+    f.conversationIds!,
+  );
+
+  const bundle: SnapshotBundle = {
+    schemaVersion: SNAPSHOT_SCHEMA_VERSION,
+    generator: 'signal-snapshot',
+    meta: {
+      title: opts.title.trim() || 'Our Year in Signal',
+      ...(opts.subtitle?.trim() ? { subtitle: opts.subtitle.trim() } : {}),
+      startMs: f.startMs ?? null,
+      endMs: f.endMs ?? null,
+      timeZone: f.timeZone,
+      createdAt: Date.now(),
+      conversations: conversations.map((c) => ({ id: cid.get(c.id) ?? c.id, name: c.name, memberCount: c.members })),
+    },
+    people: snapshotPeople,
+    analytics,
+    cube: buildCube(db, f, index, pid),
+    individual,
+    blurbs,
+  };
+  return { bundle, realIdByPersonId };
+}
+
+function buildCube(db: Database, f: Filters, index: Map<string, number>, pid: Map<string, string>): SnapshotCube {
+  const s = messageScope(f);
+  const rows = all<{ author: string; d: string; dh: number; n: number }>(
+    db,
+    `SELECT m.author_id AS author, local_day(m.sent_at, ?) AS d, local_dow(m.sent_at, ?) * 24 + local_hour(m.sent_at, ?) AS dh, COUNT(*) AS n
+     FROM message m WHERE ${s.sql} GROUP BY author, d, dh`,
+    [f.timeZone, f.timeZone, f.timeZone, ...s.params],
+  );
+  const days = [...new Set(rows.map((r) => r.d))].sort();
+  const dayIndex = new Map(days.map((d, i) => [d, i]));
+  const byPersonDay = new Map<string, number>();
+  const hourWeekday: Record<string, number[]> = {};
+  for (const r of rows) {
+    const pi = index.get(r.author);
+    if (pi === undefined) continue;
+    const key = `${pi},${dayIndex.get(r.d)}`;
+    byPersonDay.set(key, (byPersonDay.get(key) ?? 0) + r.n);
+    const p = pid.get(r.author)!;
+    (hourWeekday[p] ??= new Array(168).fill(0))[r.dh] += r.n;
+  }
+
+  const rParams: SqlValue[] = [...f.conversationIds!];
+  let dateSql = '';
+  if (f.startMs != null) {
+    dateSql += ' AND r.reacted_at >= ?';
+    rParams.push(f.startMs);
+  }
+  if (f.endMs != null) {
+    dateSql += ' AND r.reacted_at <= ?';
+    rParams.push(f.endMs);
+  }
+  const reactions = all<{ reactor: string; author: string; emoji: string; n: number }>(
+    db,
+    `SELECT r.reactor_id AS reactor, m.author_id AS author, r.emoji, COUNT(*) AS n
+     FROM reaction r JOIN message m ON m.id = r.message_id
+     WHERE m.conversation_id IN ${placeholders(f.conversationIds!.length)}${dateSql}
+     GROUP BY reactor, author, r.emoji`,
+    rParams,
+  );
+  const pair = new Map<string, number>();
+  const given = new Map<string, { emoji: string; count: number }[]>();
+  const received = new Map<string, { emoji: string; count: number }[]>();
+  for (const r of reactions) {
+    const a = index.get(r.reactor);
+    const b = index.get(r.author);
+    if (a === undefined || b === undefined) continue;
+    const key = `${a},${b}`;
+    pair.set(key, (pair.get(key) ?? 0) + r.n);
+    const gp = pid.get(r.reactor)!;
+    (given.get(gp) ?? given.set(gp, []).get(gp)!).push({ emoji: r.emoji, count: r.n });
+    if (r.reactor !== r.author) {
+      const rp = pid.get(r.author)!;
+      (received.get(rp) ?? received.set(rp, []).get(rp)!).push({ emoji: r.emoji, count: r.n });
+    }
+  }
+  const top = (m: Map<string, { emoji: string; count: number }[]>) =>
+    Object.fromEntries([...m.entries()].map(([k, v]) => [k, mergeEmojiCounts(v).slice(0, 5)]));
+
+  return {
+    days,
+    messagesByPersonDay: [...byPersonDay.entries()].map(([k, n]) => {
+      const [p, d] = k.split(',').map(Number);
+      return [p, d, n] as [number, number, number];
+    }),
+    hourWeekday,
+    reactions: [...pair.entries()].map(([k, n]) => {
+      const [a, b] = k.split(',').map(Number);
+      return [a, b, n] as [number, number, number];
+    }),
+    topEmojiGiven: top(given),
+    topEmojiReceived: top(received),
+  };
+}

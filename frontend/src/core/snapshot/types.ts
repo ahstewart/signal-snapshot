@@ -1,0 +1,51 @@
+/**
+ * SnapshotBundle: the shareable "Wrapped" document. Versioned JSON, produced in the live app and
+ * rendered by the viewer. It contains aggregates only, never raw messages, except quoted "most popular
+ * messages", which the creator must opt into and review.
+ *
+ * Privacy: people and conversations get pseudonymous ids (p1, p2… / c1, c2…). No ACIs, phone
+ * numbers, group ids or keys ever enter a bundle.
+ */
+import type { AnalyticsData, IndividualStatsData } from '../types';
+
+export const SNAPSHOT_SCHEMA_VERSION = 1;
+
+export interface SnapshotPerson {
+  id: string; // p1, p2, … ordered by messages sent
+  name: string;
+  messages: number;
+  reactionsGiven: number;
+  reactionsReceived: number;
+}
+
+export interface SnapshotCube {
+  /** Local calendar days (YYYY-MM-DD) with activity, sorted. */
+  days: string[];
+  /** [personIndex, dayIndex, messageCount] */
+  messagesByPersonDay: [number, number, number][];
+  /** personId -> 168 counts, index = weekday * 24 + hour (weekday 0 = Sunday), local time. */
+  hourWeekday: Record<string, number[]>;
+  /** [fromPersonIndex, toPersonIndex, reactionCount] */
+  reactions: [number, number, number][];
+  topEmojiGiven: Record<string, { emoji: string; count: number }[]>;
+  topEmojiReceived: Record<string, { emoji: string; count: number }[]>;
+}
+
+export interface SnapshotBundle {
+  schemaVersion: typeof SNAPSHOT_SCHEMA_VERSION;
+  generator: 'signal-snapshot';
+  meta: {
+    title: string;
+    subtitle?: string;
+    startMs: number | null;
+    endMs: number | null;
+    timeZone: string;
+    createdAt: number;
+    conversations: { id: string; name: string; memberCount: number }[];
+  };
+  people: SnapshotPerson[];
+  analytics: AnalyticsData;
+  cube: SnapshotCube;
+  individual: Record<string, IndividualStatsData>;
+  blurbs: Record<string, string>;
+}
