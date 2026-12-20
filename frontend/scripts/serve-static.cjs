@@ -9,6 +9,7 @@ http.createServer((req, res) => {
   const urlPath = decodeURIComponent(req.url.split('?')[0]);
   let file = path.join(root, urlPath);
   if (!file.startsWith(root)) { res.writeHead(403); return res.end(); }
+  if (fs.existsSync(file) && fs.statSync(file).isDirectory() && fs.existsSync(path.join(file, 'index.html'))) file = path.join(file, 'index.html');
   const missing = !fs.existsSync(file) || fs.statSync(file).isDirectory();
   // Like GitHub Pages: a missing file with an extension is a 404; anything else falls back to the app.
   if (missing && path.extname(urlPath)) { res.writeHead(404); return res.end(); }

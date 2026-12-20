@@ -94,10 +94,16 @@ export function renderCard(card: StoryCard, index: number, title: string): HTMLC
   ctx.globalAlpha = 0.7;
   ctx.font = `500 32px ${FONT}`;
   ctx.textBaseline = 'bottom';
-  ctx.fillText('signalsnapshot.com', PAD, H - PAD);
+  ctx.fillText(siteLabel(), PAD, H - PAD);
   ctx.globalAlpha = 1;
   return canvas;
 }
+
+/** Where the app is served from, e.g. "ahstewart.github.io/signal-snapshot". */
+const siteLabel = () => {
+  const u = new URL(document.baseURI);
+  return (u.host + u.pathname).replace(/\/(index\.html)?$/, '');
+};
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'wrapped';
 

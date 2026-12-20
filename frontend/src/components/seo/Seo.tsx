@@ -11,8 +11,8 @@ interface SeoProps {
 export const Seo = ({
   title = 'Signal Snapshot - Visualize Your Signal Message History',
   description = 'Create personalized visualizations of your Signal conversations, all within in your browser.',
-  image = "/favicon.ico",
-  url = 'https://signalsnapshot.com',
+  image = "favicon.ico",
+  url = import.meta.env.VITE_SITE_URL ?? '',
   type = 'website',
 }: SeoProps) => {
   const fullImageUrl = `${url}${image}`;

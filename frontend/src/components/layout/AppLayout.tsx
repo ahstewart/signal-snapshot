@@ -68,7 +68,6 @@ const AppLayout: React.FC<AppLayoutProps> = ({
   const location = useLocation();
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-  const isSmUp = useMediaQuery(theme.breakpoints.up('sm'));
   const [welcomeOpen, setWelcomeOpen] = useState(showWelcome);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   
@@ -368,10 +367,6 @@ const AppLayout: React.FC<AppLayoutProps> = ({
               <a href="https://github.com/ahstewart/signal-snapshot" target="_blank" rel="noopener noreferrer" style={{ color: 'inherit', display: 'flex', alignItems: 'center', textDecoration: 'none' }}>
                 <GitHubIcon fontSize="small" sx={{ mr: 0.5, fontSize: { xs: '0.875rem', md: '1rem' } }} /> 
                 <span style={{ fontSize: 'inherit' }}>GitHub</span>
-              </a>
-              {isSmUp && <span>·</span>}
-              <a href="mailto:hank@signalsnapshot.com" style={{ color: 'inherit', textDecoration: 'none', fontSize: 'inherit' }}>
-                hank@signalsnapshot.com
               </a>
             </Box>
           </Box>

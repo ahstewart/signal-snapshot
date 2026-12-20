@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-Signal Snapshot (www.signalsnapshot.com) is a client-side web app that turns a user's Signal message
+Signal Snapshot (https://ahstewart.github.io/signal-snapshot/; the old signalsnapshot.com domain is gone) is a client-side web app that turns a user's Signal message
 history into analytics and "Wrapped"-style shareable summaries. The improvement roadmap is in
 [docs/IMPROVEMENT_PLAN.md](docs/IMPROVEMENT_PLAN.md). Read it before you make structural changes.
 
@@ -33,7 +33,7 @@ npm test             # Vitest unit tests (src/**/*.test.ts, Node, synthetic data
                      #   the first run after a package.json change can flake: rerun once)
 npm run fixture      # generate the synthetic Signal DB -> test-fixtures/synthetic-signal.sqlite
 npm run test:e2e     # Playwright (local Chrome, headless) against build/: run `npm run build` first
-npm run deploy       # builds, then pushes build/ to gh-pages (CNAME www.signalsnapshot.com)
+npm run deploy       # builds, then pushes build/ to the gh-pages branch (GitHub Pages project site)
 ```
 
 **Privacy enforcement:**
@@ -46,6 +46,11 @@ npm run deploy       # builds, then pushes build/ to gh-pages (CNAME www.signals
 - Never loosen the policy to make a feature work. Bundle the asset locally instead.
 
 Debug flags (env, read at build time): `VITE_DEBUG_DB`, `VITE_DEBUG_AWARDS`.
+
+**Hosting:** the build is path-agnostic (`base: './'`, hash routing, URLs resolved against
+`document.baseURI`), so it works at a domain root or under `/<repo>/`. `VITE_SITE_URL` (default in `vite.config.ts`) only
+feeds canonical/Open Graph tags. There is no CNAME: the signalsnapshot.com domain was lost, so never re-add it
+or link to it (whoever owns it now controls those links).
 
 ## Architecture (current state)
 

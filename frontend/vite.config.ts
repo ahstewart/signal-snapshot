@@ -46,9 +46,15 @@ function cspPlugin(): Plugin {
   };
 }
 
+// Public URL of the deployed site, for canonical/Open Graph tags only (the build itself is path-agnostic).
+// Override with VITE_SITE_URL=... if the app moves. Never point this back at signalsnapshot.com (domain lost).
+process.env.VITE_SITE_URL ??= 'https://ahstewart.github.io/signal-snapshot/';
+
 export default defineConfig({
   plugins: [react(), cspPlugin()],
-  base: '/',
+  // Relative asset URLs: the same build works at a domain root or under a path such as
+  // https://<user>.github.io/signal-snapshot/ (routing is in the URL fragment).
+  base: './',
   build: {
     outDir: 'build',
     emptyOutDir: true,
