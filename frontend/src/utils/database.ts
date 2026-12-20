@@ -3,7 +3,6 @@
 */
 
 import CryptoJS from 'crypto-js';
-import { summarize, type ChatMessage } from './ai';
 
 const shouldDebugDb =
     process.env.REACT_APP_DEBUG_DB === 'true' ||
@@ -511,25 +510,6 @@ export async function processDatabase(
                     return { ...c, messageCount: count, avgMessagesPerDay };
                 })
                 .sort((a, b) => (b.messageCount || 0) - (a.messageCount || 0));
-        }
-
-        if (conversationIds && conversationIds.length === 1) {
-            const targetId = conversationIds[0];
-            const targetConvo = analytics.all_conversations.find(c => c.id === targetId);
-            
-            if (targetConvo) {
-                if (onProgress) onProgress(40, `Generating AI summary for ${targetConvo.name}...`);
-                const summaryQuery = `SELECT json_extract(json, '$.sourceName') as author, json_extract(json, '$.body') as body FROM messages WHERE conversationId = '${targetId}' AND json_extract(json, '$.body') IS NOT NULL ORDER BY ${msgTimestampCol} DESC LIMIT 1000`;
-                const summaryRes = execAndLog(summaryQuery);
-                if (summaryRes[0]?.values?.length) {
-                    const rows = [...summaryRes[0].values].reverse();
-                    const messagesForAi: ChatMessage[] = rows.map(([author, body]: any[]) => ({ Author: author || 'Unknown', Body: body })).filter(msg => msg.Body && msg.Body.length > 3);
-                    try {
-                        const summaryText = await summarize(messagesForAi, (p: any) => { if (onProgress && p && p.status) { onProgress(40, `AI: ${p.status}`); } }, targetId);
-                        if (summaryText) { targetConvo.summary = summaryText; }
-                    } catch (e) { console.error('Summarization failed', e); }
-                }
-            }
         }
 
         if (onProgress) onProgress(50, 'Analyzing message patterns...');

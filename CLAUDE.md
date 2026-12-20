@@ -28,9 +28,18 @@ cd frontend
 npm install
 npm start            # dev server on :3000 (react-app-rewired / CRA 5)
 npm run build        # production build -> frontend/build
-npx tsc --noEmit     # type-check (currently passes); no test suite exists yet
+npx tsc --noEmit     # type-check
+npm run fixture      # generate the synthetic Signal DB -> test-fixtures/synthetic-signal.sqlite
+npm run test:e2e     # Playwright (local Chrome, headless) against build/: run `npm run build` first
 npm run deploy       # builds, then pushes build/ to gh-pages (CNAME www.signalsnapshot.com)
 ```
+
+**Privacy enforcement:**
+- `public/index.html` carries a strict **Content-Security-Policy** meta tag (`connect-src 'self'`, no
+  third-party scripts).
+- `e2e/privacy.spec.ts` fails if any request leaves the origin or the policy blocks anything.
+- Never loosen the policy to make a feature work. Bundle the asset locally instead.
+- Dev mode avoids `eval` source maps so the same policy holds there (`config-overrides.js`).
 
 Debug flags (env, read at build time): `REACT_APP_DEBUG_DB`, `REACT_APP_DEBUG_EXPORT`, `REACT_APP_DEBUG_AWARDS`.
 
@@ -58,8 +67,8 @@ Debug flags (env, read at build time): `REACT_APP_DEBUG_DB`, `REACT_APP_DEBUG_EX
   hand-written duplicate of the dashboard inside a template string, compiled in the browser by Babel
   standalone. It loads React, MUI and Recharts from jsDelivr and fonts from Google, so it needs a network
   connection and doesn't share code with the main components.
-- **AI:** `utils/ai.ts` runs DistilBART through `@xenova/transformers`. The model downloads from
-  Hugging Face at runtime. It's triggered when exactly one conversation is selected.
+- **AI:** the in-browser DistilBART summarizer was removed in Phase 0 because it fetched models from
+  Hugging Face and a CDN. Per-person blurbs come from snapshot data (`userSummaries.ts`).
 - **Unused or dead code:** `components/Home.tsx` (not routed). Packages `axios`, `lodash`, `node-fetch`,
   `file-saver`, `path-browserify` and `sql-wasm` aren't imported anywhere. `gh-pages` sits in
   `dependencies`.
@@ -67,7 +76,8 @@ Debug flags (env, read at build time): `REACT_APP_DEBUG_DB`, `REACT_APP_DEBUG_EX
   prototype. `merge_dbs.py` (merges two Signal DBs, matching conversations by name), `chat_export.py`
   and `parse_by_user.py` (prepare per-user text for an external LLM) are one-off scripts with hardcoded
   paths.
-- `frontend/build/` is committed. `.github/copilot-instructions.md` is outdated; trust this file over it.
+- `frontend/build/` is not committed; it's deployed to the `gh-pages` branch. `.github/copilot-instructions.md`
+  is outdated; trust this file over it.
 
 ## Signal Desktop schema gotchas
 

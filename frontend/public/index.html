@@ -3,6 +3,13 @@
   <head>
     <!-- Basic Meta Tags -->
     <meta charset="utf-8" />
+    <!--
+      Privacy guarantee, enforced by the browser: this page may only load code and data from its own
+      origin. connect-src 'self' means no fetch/XHR/WebSocket to any other host, so decrypted messages
+      cannot be sent anywhere even if a dependency tried. Keep this policy strict; see CLAUDE.md.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <meta name="referrer" content="no-referrer" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1976d2" />
     <meta name="description" content="Create personalized visualizations of your Signal conversations, all within in your browser." />
@@ -31,7 +38,6 @@
     <link rel="canonical" href="https://signalsnapshot.com/" />
     
     <!-- PWA Manifest -->
-    <link rel="manifest" href="%PUBLIC_URL%/manifest.json" />
     
     <!-- Structured Data -->
     <script type="application/ld+json">
@@ -55,16 +61,6 @@
     </script>
     
     <title>Signal Snapshot - Visualize Your Signal Message History</title>
-
-    <!-- Google tag (gtag.js) -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-MHFTP0X32S"></script>
-    <script>
-      window.dataLayer = window.dataLayer || [];
-      function gtag(){dataLayer.push(arguments);}
-      gtag('js', new Date());
-
-      gtag('config', 'G-MHFTP0X32S');
-    </script>
   </head>
   <body>
     <noscript>

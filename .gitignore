@@ -15,3 +15,18 @@
 
 # Environment variables
 .env*
+
+# Build output (deployed to gh-pages via `npm run deploy`, never committed)
+/frontend/build
+
+# Signal data: never commit real databases or exports (see CLAUDE.md)
+*.sqlite
+*.sqlite3
+*.db
+*.jsonl
+signal-export*/
+/frontend/test-fixtures/
+
+# Playwright output
+/frontend/test-results/
+/frontend/playwright-report/

@@ -9,7 +9,6 @@ import OneOnOnesPage from './components/OneOnOnesPage';
 import AppLayout from './components/layout/AppLayout';
 import './App.css';
 import { AnalyticsData, IndividualStatsData, loadDatabase, loadIndividualStats, loadUsers, User } from './utils/database';
-import * as gtag from './gtag';
 import { STATIC_SNAPSHOT } from './utils/staticSnapshot';
 
 const HARDCODED_SNAPSHOT_ID = '953c51df-299b-482d-a417-063640626354';
@@ -105,9 +104,6 @@ function App() {
     if (isSnapshotMode && !initialDataLoaded && STATIC_SNAPSHOT) {
       setLoading(true);
       try {
-        console.log("Loading Static Snapshot...");
-        console.log("[Snapshot Init] STATIC_SNAPSHOT.users:", STATIC_SNAPSHOT.users?.length, STATIC_SNAPSHOT.users?.slice(0, 2));
-        console.log("[Snapshot Init] STATIC_SNAPSHOT.individualStats keys:", Object.keys(STATIC_SNAPSHOT.individualStats || {}).slice(0, 5));
         setAnalyticsData(STATIC_SNAPSHOT.analytics);
         setOriginalAnalyticsData(STATIC_SNAPSHOT.analytics);
         setUsers(STATIC_SNAPSHOT.users);
@@ -246,15 +242,10 @@ function App() {
       }
 
       const statsKeys = Object.keys(staticIndividualStats);
-      console.log('[Snapshot] selectedUser:', selectedUser);
-      console.log('[Snapshot] statsKeys sample:', statsKeys.slice(0, 3));
-      console.log('[Snapshot] users sample:', users.slice(0, 3).map(u => ({ id: u.id, name: u.name })));
       
       // Direct lookup by selectedUser
       const direct = staticIndividualStats[selectedUser];
-      console.log('[Snapshot] direct lookup result:', !!direct);
       if (direct) {
-        console.log('[Snapshot] direct summary present:', !!(direct as any).summary);
         setStatsData(direct);
         setError(null);
         return;
@@ -262,11 +253,9 @@ function App() {
 
       // Try to find user object and check alternate IDs
       const selectedUserObj = users.find(u => u.id === selectedUser || u.fromId === selectedUser);
-      console.log('[Snapshot] selectedUserObj:', selectedUserObj);
       const candidateIds: string[] = [selectedUser];
       if (selectedUserObj?.fromId) candidateIds.push(selectedUserObj.fromId);
       if (selectedUserObj?.id) candidateIds.push(selectedUserObj.id);
-      console.log('[Snapshot] candidateIds:', candidateIds);
 
       // Dedupe candidates
       const seen = new Set<string>();
@@ -281,7 +270,6 @@ function App() {
         .find(Boolean);
 
       if (resolved) {
-        console.log('[Snapshot] resolved summary present:', !!(resolved as any).summary);
         setStatsData(resolved);
         setError(null);
       } else {
@@ -326,9 +314,6 @@ function App() {
     <ProgressDialog open={showProgress} progress={progress} message={progressMessage} title="Processing Database" />
   );
 
-  useEffect(() => {
-    gtag.pageview(location.pathname + location.search);
-  }, [location]);
 
   return (
     <>

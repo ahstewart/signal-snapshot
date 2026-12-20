@@ -305,16 +305,18 @@ It only needs a **sources table and a dedupe upsert**, so plan it into Phase 2.
 
 ## 7. Roadmap
 
-### Phase 0: Privacy triage (now, ~1 day). Do this before anything else.
-- [ ] Remove the `STATIC_SNAPSHOT` import and snapshot routes from the bundle, then redeploy.
-- [ ] Remove all real-data files from the tree, and add `.gitignore` rules (`*.sqlite`, `snapshots-private/`,
-      `**/user_summaries*`, `exported*.json`).
-- [ ] **Decide on history rewrite.** If the repo is public: run `git filter-repo` on those paths and the
-      binaries, force-push, and ask GitHub support to purge cached views. Do this only with explicit
-      owner sign-off; it's destructive.
-- [ ] Remove Google Analytics, or at minimum fix the README and welcome copy. Recommended: remove.
-- [ ] Stop publishing sourcemaps (`GENERATE_SOURCEMAP=false`) and stop committing `frontend/build/`.
-      Deploy through a GitHub Action.
+### Phase 0: Privacy triage. Done 2026-12-20 (branch `improvements`), except the items the owner deferred.
+- [ ] *(deferred by owner)* Remove the `STATIC_SNAPSHOT` import and snapshot routes from the bundle, then
+      redeploy.
+- [ ] *(deferred by owner)* Remove the real-data files from the tree, and decide on a history rewrite
+      (`git filter-repo` plus a force-push). The repo is public.
+- [x] `.gitignore` rules for Signal data (`*.sqlite`, `*.db`, `*.jsonl`, `signal-export*/`, test fixtures).
+- [x] Remove Google Analytics. Also removed the DistilBART summarizer, which fetched from Hugging Face and
+      a CDN.
+- [x] Stop publishing sourcemaps, and stop committing `frontend/build/`. Deploy stays `npm run deploy` →
+      gh-pages.
+- [x] Strict CSP meta tag. Synthetic fixture generator (`scripts/make-fixture-db.js`). Playwright privacy
+      e2e test (`e2e/privacy.spec.ts`), pulled forward from Phase 1.
 
 ### Phase 1: Foundation (~1 week)
 - [ ] Migrate CRA → Vite. Drop `react-app-rewired`, polyfills, CryptoJS and the unused deps. One chart
