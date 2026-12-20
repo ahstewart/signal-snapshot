@@ -9,14 +9,12 @@ import FilterBar from './components/FilterBar';
 import AppLayout from './components/layout/AppLayout';
 import ImportPanel from './components/ImportPanel';
 import SnapshotBuilder from './components/SnapshotBuilder';
-import { SnapshotFilePage, SnapshotLinkPage } from './viewer/SnapshotViewer';
 import MergeDialog from './components/MergeDialog';
 import SourcesDialog from './components/SourcesDialog';
 import type { MergeCandidate } from './core/merge';
 import './App.css';
 import type { AnalyticsData, Conversation, Filters, IndividualStatsData, SourceInfo, User } from './core/types';
 import { defaultTimeZone } from './core/time';
-import { STATIC_SNAPSHOT } from './utils/staticSnapshot';
 import { type Period, periodLabel, periodRange, yearsBetween } from './utils/period';
 import { pickSource } from './utils/pickSource';
 import { getAnalyticsClient, progressProxy } from './worker/client';
@@ -100,12 +98,20 @@ function App() {
 
   // Snapshot mode initialisation.
   useEffect(() => {
-    if (!isSnapshotMode || !STATIC_SNAPSHOT || staticIndividualStats) return;
-    setAnalyticsData(STATIC_SNAPSHOT.analytics);
-    setSummaryData(STATIC_SNAPSHOT.analytics);
-    setUsers(STATIC_SNAPSHOT.users);
-    setStaticIndividualStats(STATIC_SNAPSHOT.individualStats || {});
-    setShowWelcome(false);
+    if (!isSnapshotMode || staticIndividualStats) return;
+    let cancelled = false;
+    // Loaded on demand so the legacy 2025 data isn't part of the main bundle.
+    import('./utils/staticSnapshot').then(({ STATIC_SNAPSHOT }) => {
+      if (cancelled || !STATIC_SNAPSHOT) return;
+      setAnalyticsData(STATIC_SNAPSHOT.analytics);
+      setSummaryData(STATIC_SNAPSHOT.analytics);
+      setUsers(STATIC_SNAPSHOT.users);
+      setStaticIndividualStats(STATIC_SNAPSHOT.individualStats || {});
+      setShowWelcome(false);
+    });
+    return () => {
+      cancelled = true;
+    };
   }, [isSnapshotMode, staticIndividualStats]);
 
   useEffect(() => {
@@ -262,10 +268,6 @@ function App() {
       <Routes>
         <Route path="/" element={<Navigate to="/app/summary" replace />} />
         <Route path="/app" element={<Navigate to="/app/summary" replace />} />
-
-        {/* SNAPSHOT VIEWER (v2): encrypted link or local .snapshot file */}
-        <Route path="/w/:id/:key/*" element={<SnapshotLinkPage />} />
-        <Route path="/open" element={<SnapshotFilePage />} />
 
         {/* SNAPSHOT ROUTES (legacy static snapshot) */}
         <Route path="/snapshot/*" element={<Navigate to={`/s/${HARDCODED_SNAPSHOT_ID}/groupchats`} replace />} />

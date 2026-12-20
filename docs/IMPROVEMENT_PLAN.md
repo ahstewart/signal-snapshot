@@ -363,7 +363,8 @@ It only needs a **sources table and a dedupe upsert**, so plan it into Phase 2.
       The old CDN-loading HTML export is removed.
 - [ ] Single-file HTML export (`vite-plugin-singlefile`) for people who want a file that opens offline.
 - [ ] PNG share cards from story slides.
-- [ ] Lazy-load the viewer so `/w/...` doesn't download the analytics engine.
+- [x] Lazy-load the viewer: `/w/...` and `/open` load only the viewer chunk (~255 KB gzipped), never the
+      worker, the WASM engine or the legacy snapshot data.
 
 ### Phase 4: Richer analytics and polish (ongoing)
 - [ ] The new metrics from §4.4; year-over-year comparison.

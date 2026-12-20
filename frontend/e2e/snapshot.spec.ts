@@ -57,6 +57,8 @@ test('previews a Wrapped, publishes it as an encrypted link and opens it', async
   try {
     const fresh = await page.context().newPage();
     const bad2 = offOrigin(fresh);
+    const engine: string[] = [];
+    fresh.on('request', (r) => /analytics\.worker|\.wasm|staticSnapshot/.test(r.url()) && engine.push(r.url()));
     await fresh.goto(url);
     await expect(fresh.getByTestId('story')).toBeVisible({ timeout: 15_000 });
     await expect(fresh.getByText('Test Wrapped 2026').first()).toBeVisible();
@@ -70,6 +72,8 @@ test('previews a Wrapped, publishes it as an encrypted link and opens it', async
     await fresh.reload();
     await expect(fresh.getByText(/doesn't exist/)).toBeVisible();
     expect(bad2).toEqual([]);
+    // Recipients only download the viewer: no analytics engine, no legacy snapshot data.
+    expect(engine).toEqual([]);
   } finally {
     fs.rmSync(dest, { force: true });
   }
@@ -92,4 +96,12 @@ test('opens a downloaded .snapshot file', async ({ page }) => {
   await page.reload(); // a fresh viewer; the file picker is back
   await page.locator('#snapshot-file').setInputFiles({ name: 'bad.snapshot', mimeType: 'application/octet-stream', buffer: Buffer.from('nope') });
   await expect(page.getByRole('alert')).toBeVisible();
+});
+
+test('the legacy 2025 snapshot route still loads its data on demand', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/#/snapshot');
+  await expect(page.getByText('Total Messages').first()).toBeVisible({ timeout: 15_000 });
+  expect(errors).toEqual([]);
 });

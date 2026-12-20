@@ -87,6 +87,9 @@ Debug flags (env, read at build time): `VITE_DEBUG_DB`, `VITE_DEBUG_AWARDS`.
   - `/open` opens a `.snapshot` file locally.
   - `/s/:snapshotId/{groupchats,individual}` is the legacy 2025 snapshot mode, rendering
     `STATIC_SNAPSHOT` (`utils/staticSnapshot.ts` + `utils/userSummaries.ts`).
+- **Code splitting:** `main.tsx` routes `/w/...` and `/open` to a lazy viewer chunk, and everything else to a
+  lazy `App`. Viewer code must not import `worker/client` or `core/engine`; an e2e test checks recipients
+  never load the worker or WASM. `utils/staticSnapshot` is a dynamic import.
 - **Wrapped (snapshots v2):**
   - `core/snapshot/build.ts` turns the canonical DB into a `SnapshotBundle`: pseudonymous ids (`p1`,
     `c1`), no ACIs/group ids/phone numbers, only the chosen chats and period. Quotes are opt-in.
