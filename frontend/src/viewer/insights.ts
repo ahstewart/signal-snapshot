@@ -145,4 +145,4 @@ export function badgesFor(b: SnapshotBundle, personId: string): Badge[] {
   return podium.length ? podium : all.slice(0, 1);
 }
 
-export const ordinalBadge = (x: Badge) => (x.rank === 1 ? `The ${x.label}` : `#${x.rank} ${x.label}`) + ` (of ${x.of})`;
+export const ordinalBadge = (x: Badge) => `#${x.rank} ${x.label} (of ${x.of})`;

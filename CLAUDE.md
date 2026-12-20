@@ -102,10 +102,13 @@ or link to it (whoever owns it now controls those links).
     `c1`), no ACIs/group ids/phone numbers, only the chosen chats and period. Quotes and signature words (`core/words.ts`) are opt-in and reviewed in the builder.
     Award titles/descriptions can be renamed per Wrapped (`awardOverrides`); the engine defaults in
     `AWARD_DEFS` stay unchanged.
+    Every included award shows on the Explore and People tabs; only up to 5 starred ones
+    (`meta.featuredAwards`, defaults in `core/snapshot/featured.ts`) get their own story card.
     Tests in `snapshot.test.ts` check nothing else leaks; keep them passing when adding fields.
   - `core/snapshot/codec.ts`: `.snap` = AES-256-GCM(gzip(JSON)), key in the link; `.snapshot` = plain
     gzip for files shared directly.
-  - `src/viewer/` renders a bundle with no worker or DB: `StoryMode` (tap-through cards),
+  - `src/viewer/` renders a bundle with no worker or DB: `StoryMode` (tap-through cards; the card
+    list itself is built by the pure, tested `storyCards.ts`, which must not import React/MUI),
     `CubeExplorer` (person × day × hour data), `PersonView`, `insights.ts` (streaks, badges, duos;
     pure and unit-tested), `shareCard.ts` (PNG via Canvas 2D), and the shared `Dashboard`. New bundle
     fields must be optional so older `.snap` files keep opening.

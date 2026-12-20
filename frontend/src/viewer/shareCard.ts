@@ -1,4 +1,4 @@
-import type { StoryCard } from './StoryMode';
+import { isCompact, type StoryCard } from './storyCards';
 import { GRADIENTS } from './format';
 
 /**
@@ -68,8 +68,15 @@ export function renderCard(card: StoryCard, index: number, title: string): HTMLC
     }
     add(card.big, 900, size, 1, 24);
   }
-  card.lines.forEach((l, k) => add(l, 600, 52, 1, k === 0 ? 32 : 12));
-  if (card.note) add(card.note, 400, 40, 0.85, 40);
+  const compact = isCompact(card);
+  const lineSize = compact ? 44 : 52;
+  const lineGap = compact ? 6 : 12;
+  card.lines.forEach((l, k) => add(l, 600, lineSize, 1, k === 0 ? 32 : lineGap));
+  for (const sec of card.sections ?? []) {
+    add(sec.title, 800, 34, 0.8, 40, true);
+    sec.lines.forEach((l, k) => add(l, 600, lineSize, 1, k === 0 ? 10 : lineGap));
+  }
+  if (card.note) add(card.note, 400, 38, 0.88, 40);
 
   const lineHeight = (r: Row) => r.size * 1.2 + r.gap;
   const total = rows.reduce((s, r) => s + lineHeight(r), 0);

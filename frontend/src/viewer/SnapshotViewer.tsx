@@ -83,9 +83,7 @@ export const SnapshotView: React.FC<{ bundle: SnapshotBundle; banner?: React.Rea
             {person && <PersonView bundle={bundle} personId={person} />}
           </Box>
         )}
-        <Typography variant="caption" color="text.secondary" component="div" sx={{ textAlign: 'center', py: 3 }}>
-          Made with Signal Snapshot. This page decrypted the snapshot in your browser; the key never left this device.
-        </Typography>
+        <Box sx={{ height: 24 }} />
       </Container>
     </Box>
   );

@@ -8,6 +8,7 @@ import { computeAnalytics, computeIndividualStats, messageScope } from '../metri
 import { all, placeholders } from '../sql';
 import { signatureWords, tokenize } from '../words';
 import type { CustomAwardDef, Filters, IndividualStatsData } from '../types';
+import { featuredAwards } from './featured';
 import { SNAPSHOT_SCHEMA_VERSION, type SnapshotBundle, type SnapshotCube, type SnapshotPerson } from './types';
 
 export interface SnapshotOptions {
@@ -17,6 +18,8 @@ export interface SnapshotOptions {
   customAwards?: CustomAwardDef[];
   /** Award keys to leave out. */
   disabledAwards?: string[];
+  /** Award keys to feature in the story (max 5). Default: see defaultFeaturedAwards. */
+  featuredAwards?: string[];
   /** Award key -> new title and/or description for this snapshot. Blank values keep the default. */
   awardOverrides?: Record<string, { title?: string; description?: string }>;
   /** Real person id (ACI) -> name to show in the snapshot. */
@@ -138,6 +141,7 @@ function build(db: Database, opts: SnapshotOptions): BuiltSnapshot {
       timeZone: f.timeZone,
       createdAt: Date.now(),
       conversations: conversations.map((c) => ({ id: cid.get(c.id) ?? c.id, name: c.name, memberCount: c.members })),
+      featuredAwards: featuredAwards(analytics.awards, opts.featuredAwards),
     },
     people: snapshotPeople,
     analytics,

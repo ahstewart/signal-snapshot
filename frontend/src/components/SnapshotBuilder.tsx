@@ -11,6 +11,7 @@ import {
   FormControlLabel,
   Grid,
   IconButton,
+  Tooltip,
   MenuItem,
   Paper,
   Select,
@@ -18,7 +19,8 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
-import { Close as CloseIcon, Delete as DeleteIcon } from '@mui/icons-material';
+import { Close as CloseIcon, Delete as DeleteIcon, Star as StarIcon, StarBorder as StarBorderIcon } from '@mui/icons-material';
+import { defaultFeaturedAwards, MAX_FEATURED_AWARDS } from '../core/snapshot/featured';
 import type { BuiltSnapshot, SnapshotOptions } from '../core/snapshot/build';
 import { encodeSnapshotFile, encryptSnapshot, newSnapshotId } from '../core/snapshot/codec';
 import type { Award, Conversation, CustomAwardDef, Filters, User } from '../core/types';
@@ -50,6 +52,8 @@ interface BuilderSettings {
   excludedWords?: string[];
   /** Award key -> renamed title/description for this Wrapped. */
   awardOverrides?: Record<string, { title?: string; description?: string }>;
+  /** Awards with their own story card (max 5). Unset: the default pick. */
+  featuredAwards?: string[];
 }
 
 const download = (data: BlobPart, name: string, type: string) => {
@@ -89,6 +93,11 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
     awardOverrides: {},
   });
   const [descOpen, setDescOpen] = useState<string[]>([]);
+  const toggleFeatured = (key: string) =>
+    setSettings((st) => {
+      const current = (st.featuredAwards ?? defaultFeaturedAwards(awardsRef.current)).filter((k) => !st.disabledAwards.includes(k));
+      return { ...st, featuredAwards: current.includes(key) ? current.filter((k) => k !== key) : [...current, key].slice(0, MAX_FEATURED_AWARDS) };
+    });
   const overrideAward = (key: string, field: 'title' | 'description', value: string) =>
     setSettings((st) => ({
       ...st,
@@ -97,6 +106,8 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
   const set = <K extends keyof BuilderSettings>(k: K, v: BuilderSettings[K]) => setSettings((s) => ({ ...s, [k]: v }));
   const [people, setPeople] = useState<User[]>([]);
   const [awards, setAwards] = useState<Record<string, Award>>({});
+  const awardsRef = React.useRef(awards);
+  awardsRef.current = awards;
   const [built, setBuilt] = useState<BuiltSnapshot | null>(null);
   const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -142,6 +153,8 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
     };
   }, [scope, customAwards, conversationIds.length]);
 
+  const featured = (settings.featuredAwards ?? defaultFeaturedAwards(awards)).filter((k) => awards[k] && !settings.disabledAwards.includes(k));
+
   const options = (): SnapshotOptions => ({
     filters: scope,
     title: settings.title.trim() || defaultTitle,
@@ -155,6 +168,7 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
     includeSignatureWords: settings.includeSignatureWords,
     excludedWords: settings.excludedWords,
     awardOverrides: settings.awardOverrides,
+    featuredAwards: featured,
   });
 
   const build = async () => {
@@ -311,8 +325,8 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
             </Typography>
             <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
               <Typography variant="body2" color="text.secondary">
-                {Object.keys(awards).filter((k) => !settings.disabledAwards.includes(k)).length} of {Object.keys(awards).length} included. Each one
-                becomes a story card.
+                {Object.keys(awards).filter((k) => !settings.disabledAwards.includes(k)).length} of {Object.keys(awards).length} included on the
+                Explore tab. Star up to {MAX_FEATURED_AWARDS} ({featured.length} starred) to also give them their own card in the story.
               </Typography>
               <Button size="small" onClick={() => set('disabledAwards', [])}>
                 Tick all
@@ -337,6 +351,19 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
                           set('disabledAwards', e.target.checked ? settings.disabledAwards.filter((k) => k !== key) : [...settings.disabledAwards, key])
                         }
                       />
+                      <Tooltip title={featured.includes(key) ? 'In the story (click to remove)' : featured.length >= MAX_FEATURED_AWARDS ? `Only ${MAX_FEATURED_AWARDS} can be in the story` : 'Give it its own story card'}>
+                        <span>
+                          <IconButton
+                            aria-label={`Feature ${a.title ?? key} in the story`}
+                            aria-pressed={featured.includes(key)}
+                            disabled={!included || (!featured.includes(key) && featured.length >= MAX_FEATURED_AWARDS)}
+                            onClick={() => toggleFeatured(key)}
+                            sx={{ color: featured.includes(key) ? '#f5a623' : undefined }}
+                          >
+                            {featured.includes(key) ? <StarIcon /> : <StarBorderIcon />}
+                          </IconButton>
+                        </span>
+                      </Tooltip>
                       <Box sx={{ flex: 1, minWidth: 0 }}>
                         {custom ? (
                           <Typography sx={{ mt: 1, fontWeight: 600 }}>{a.title}</Typography>

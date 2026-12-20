@@ -47,6 +47,8 @@ export interface SnapshotBundle {
     timeZone: string;
     createdAt: number;
     conversations: { id: string; name: string; memberCount: number }[];
+    /** Award keys that get their own story card (max 5). Absent in older bundles: use the default. */
+    featuredAwards?: string[];
   };
   people: SnapshotPerson[];
   analytics: AnalyticsData;

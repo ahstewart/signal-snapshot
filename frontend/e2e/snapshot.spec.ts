@@ -85,7 +85,7 @@ test('previews a Wrapped, publishes it as an encrypted link and opens it', async
     // Story cards save as 1080x1920 PNGs, rendered locally.
     await fresh.getByTestId('story').click({ position: { x: 300, y: 300 } });
     const [png] = await Promise.all([fresh.waitForEvent('download'), fresh.getByLabel('Save this card as an image').click()]);
-    expect(png.suggestedFilename()).toMatch(/^test-wrapped-2026-numbers\.png$/);
+    expect(png.suggestedFilename()).toMatch(/^test-wrapped-2026-messages\.png$/);
     const head = fs.readFileSync(await png.path());
     expect(head.subarray(1, 4).toString()).toBe('PNG');
     expect([head.readUInt32BE(16), head.readUInt32BE(20)]).toEqual([1080, 1920]);

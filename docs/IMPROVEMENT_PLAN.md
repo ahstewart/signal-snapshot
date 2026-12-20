@@ -371,6 +371,12 @@ It only needs a **sources table and a dedupe upsert**, so plan it into Phase 2.
 - [x] Wrapped extras (2026-12-20): longest streak and silence, busiest month, chattiest duos (reply
       counts: next message by someone else within 10 min), ranking badges so everyone gets one, "talks
       most with", and opt-in, reviewable **signature words** (weighted log-odds vs. the rest of the group).
+- [x] Story and profile polish (2026-12-20): "Welcome to your <year> Signal Snapshot for the X group
+      chat" opener; reactions get their own card; chattiest duos show 4 runner-ups under a heading;
+      signature words cover everyone; explanatory notes on chatters, words and rankings; an awards intro
+      card, then top-10 funniest / most loved / most shocking / most disliked (total plus per 100
+      messages), then at most 5 starred awards (`featuredAwards`); the rest live on Explore/People.
+      No "Made with" footer. The person page is redesigned into coloured, titled sections.
 - [x] Awards batch 2 (2026-12-20): Conversation Killer, Speed Demon / Leaves You on Read (median reply
       time, adaptive units), Double Texter / The Monologue, Never Misses (reaction hit rate), Podcaster by
       minutes + Filibuster (longest voice note), The Pollster; Monthly MVPs story card; per-Wrapped award
