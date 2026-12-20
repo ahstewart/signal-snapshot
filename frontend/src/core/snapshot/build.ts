@@ -6,6 +6,7 @@ import type { Database, SqlValue } from 'sql.js';
 import { mergeEmojiCounts } from '../emoji';
 import { computeAnalytics, computeIndividualStats, messageScope } from '../metrics';
 import { all, placeholders } from '../sql';
+import { signatureWords, tokenize } from '../words';
 import type { CustomAwardDef, Filters, IndividualStatsData } from '../types';
 import { SNAPSHOT_SCHEMA_VERSION, type SnapshotBundle, type SnapshotCube, type SnapshotPerson } from './types';
 
@@ -24,6 +25,10 @@ export interface SnapshotOptions {
   excludedPopularMessages?: string[];
   /** Real person id -> blurb text. */
   blurbs?: Record<string, string>;
+  /** Include each person's signature words. Off by default. */
+  includeSignatureWords?: boolean;
+  /** Words to leave out of everyone's signature words (lower case). */
+  excludedWords?: string[];
 }
 
 /** The snapshot plus the mapping back to real ids (kept by the builder UI, never exported). */
@@ -130,6 +135,7 @@ function build(db: Database, opts: SnapshotOptions): BuiltSnapshot {
     cube: buildCube(db, f, index, pid),
     individual,
     blurbs,
+    ...(opts.includeSignatureWords ? { words: buildWords(db, f, pid, opts.excludedWords ?? []) } : {}),
   };
   return { bundle, realIdByPersonId };
 }
@@ -173,6 +179,27 @@ function buildCube(db: Database, f: Filters, index: Map<string, number>, pid: Ma
      GROUP BY reactor, author, r.emoji`,
     rParams,
   );
+  // Replies: the previous message in the same chat was by someone else, less than 10 minutes earlier.
+  const replyRows = all<{ author: string; prev: string; n: number }>(
+    db,
+    `WITH seq AS (
+       SELECT m.author_id AS author, m.sent_at,
+              LAG(m.author_id) OVER w AS prev, LAG(m.sent_at) OVER w AS prev_at
+       FROM message m WHERE ${s.sql}
+       WINDOW w AS (PARTITION BY m.conversation_id ORDER BY m.sent_at)
+     )
+     SELECT author, prev, COUNT(*) AS n FROM seq
+     WHERE prev IS NOT NULL AND prev != author AND sent_at - prev_at <= 600000
+     GROUP BY author, prev`,
+    s.params,
+  );
+  const replies: [number, number, number][] = [];
+  for (const r of replyRows) {
+    const a = index.get(r.author);
+    const b = index.get(r.prev);
+    if (a !== undefined && b !== undefined) replies.push([a, b, r.n]);
+  }
+
   const pair = new Map<string, number>();
   const given = new Map<string, { emoji: string; count: number }[]>();
   const received = new Map<string, { emoji: string; count: number }[]>();
@@ -205,5 +232,27 @@ function buildCube(db: Database, f: Filters, index: Map<string, number>, pid: Ma
     }),
     topEmojiGiven: top(given),
     topEmojiReceived: top(received),
+    replies,
   };
+}
+
+function buildWords(db: Database, f: Filters, pid: Map<string, string>, excluded: string[]): Record<string, { word: string; count: number }[]> {
+  const s = messageScope(f);
+  const counts = new Map<string, Map<string, number>>();
+  const stmt = db.prepare(`SELECT m.author_id, m.body FROM message m WHERE ${s.sql} AND m.body IS NOT NULL AND m.body != ''`);
+  try {
+    stmt.bind(s.params);
+    while (stmt.step()) {
+      const [author, body] = stmt.get() as [string, string];
+      if (!pid.has(author)) continue;
+      const m = counts.get(author) ?? counts.set(author, new Map()).get(author)!;
+      for (const w of tokenize(body)) m.set(w, (m.get(w) ?? 0) + 1);
+    }
+  } finally {
+    stmt.free();
+  }
+  const top = signatureWords(counts, { exclude: new Set(excluded.map((w) => w.trim().toLowerCase()).filter(Boolean)) });
+  const out: Record<string, { word: string; count: number }[]> = {};
+  for (const [real, words] of top) if (words.length) out[pid.get(real)!] = words;
+  return out;
 }

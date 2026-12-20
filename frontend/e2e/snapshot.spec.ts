@@ -34,12 +34,24 @@ test('previews a Wrapped, publishes it as an encrypted link and opens it', async
   page.on('pageerror', (e) => errors.push(e.message));
   await openBuilder(page);
 
+  // Signature words are opt-in and reviewable; removing one takes it out of the snapshot.
+  await page.getByLabel(/Include the words each person uses/).check();
+  await page.getByRole('button', { name: 'Review words' }).click();
+  const chips = page.locator('.MuiChip-deletable', { hasText: ' ×' });
+  await expect(chips.first()).toBeVisible({ timeout: 15_000 });
+  const removed = (await chips.first().innerText()).split(' ×')[0];
+  await chips.first().locator('.MuiChip-deleteIcon').click();
+  await expect(page.getByText(`Removed: ${removed}`)).toBeVisible();
+
   await page.getByRole('button', { name: 'Preview' }).click();
   await expect(page.getByTestId('story')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Test Wrapped 2026').first()).toBeVisible();
   await page.getByRole('tab', { name: 'Explore' }).click();
   await expect(page.getByText('Total Messages').last()).toBeVisible();
   await page.getByRole('tab', { name: 'People' }).click();
+  await expect(page.getByText('Signature words')).toBeVisible();
+  await expect(page.getByText(/\(of \d+\)/).first()).toBeVisible(); // ranking badges
+  await expect(page.getByTestId('person-view').getByText(new RegExp(`^${removed} ×`))).toHaveCount(0);
   await page.getByLabel('Close preview').click();
 
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Create encrypted link' }).click()]);

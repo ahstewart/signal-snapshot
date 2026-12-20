@@ -45,6 +45,8 @@ interface BuilderSettings {
   disabledAwards: string[];
   includePopularMessages: boolean;
   excludedPopularMessages: string[];
+  includeSignatureWords?: boolean;
+  excludedWords?: string[];
 }
 
 const download = (data: BlobPart, name: string, type: string) => {
@@ -73,6 +75,8 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
     disabledAwards: [],
     includePopularMessages: false,
     excludedPopularMessages: [],
+    includeSignatureWords: false,
+    excludedWords: [],
   });
   const set = <K extends keyof BuilderSettings>(k: K, v: BuilderSettings[K]) => setSettings((s) => ({ ...s, [k]: v }));
   const [people, setPeople] = useState<User[]>([]);
@@ -132,6 +136,8 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
     blurbs: settings.blurbs,
     includePopularMessages: settings.includePopularMessages,
     excludedPopularMessages: settings.excludedPopularMessages,
+    includeSignatureWords: settings.includeSignatureWords,
+    excludedWords: settings.excludedWords,
   });
 
   const build = async () => {
@@ -194,6 +200,12 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
     ? Object.entries(built.bundle.individual)
         .map(([pid, st]) => ({ realId: built.realIdByPersonId[pid], name: built.bundle.people.find((p) => p.id === pid)?.name ?? pid, text: st.mostPopularMessage?.text }))
         .filter((q) => q.text)
+    : [];
+  const excludedWords = settings.excludedWords ?? [];
+  const wordRows = built?.bundle.words
+    ? built.bundle.people
+        .map((p) => ({ name: p.name, words: (built.bundle.words![p.id] ?? []).filter((w) => !excludedWords.includes(w.word)) }))
+        .filter((r) => r.words.length)
     : [];
 
   return (
@@ -377,7 +389,47 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
           </Paper>
 
           <Paper sx={{ p: { xs: 2, md: 3 }, mb: 3 }}>
-            <Typography variant="h6">5. Preview and share</Typography>
+            <Typography variant="h6">5. Signature words</Typography>
+            <FormControlLabel
+              control={<Checkbox checked={!!settings.includeSignatureWords} onChange={(e) => set('includeSignatureWords', e.target.checked)} />}
+              label="Include the words each person uses more than everyone else"
+            />
+            {settings.includeSignatureWords && (
+              <Box sx={{ mt: 1 }}>
+                <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                  Words come from people's messages, so check them: remove anything private (a name, a place, an inside joke you'd rather
+                  not share).
+                </Typography>
+                <Button size="small" variant="outlined" onClick={build} disabled={busy}>
+                  Review words
+                </Button>
+                {wordRows.map((r) => (
+                  <Box key={r.name} sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1, mt: 1.5 }}>
+                    <Typography sx={{ fontWeight: 700, mr: 1 }}>{r.name}:</Typography>
+                    {r.words.map((w) => (
+                      <Chip
+                        key={w.word}
+                        label={`${w.word} ×${w.count}`}
+                        onDelete={() => set('excludedWords', [...excludedWords, w.word])}
+                        size="small"
+                      />
+                    ))}
+                  </Box>
+                ))}
+                {excludedWords.length > 0 && (
+                  <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
+                    Removed: {excludedWords.join(', ')}{' '}
+                    <Button size="small" onClick={() => set('excludedWords', [])}>
+                      Restore all
+                    </Button>
+                  </Typography>
+                )}
+              </Box>
+            )}
+          </Paper>
+
+          <Paper sx={{ p: { xs: 2, md: 3 }, mb: 3 }}>
+            <Typography variant="h6">6. Preview and share</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
               The snapshot holds totals, awards, rankings, names, blurbs and any quotes you included. It never holds other messages,
               phone numbers or Signal ids.

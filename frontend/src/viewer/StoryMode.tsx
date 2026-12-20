@@ -4,6 +4,7 @@ import { Image as ImageIcon } from '@mui/icons-material';
 import type { SnapshotBundle } from '../core/snapshot/types';
 import { fmtDay, fmtHour, fmtNum, fmtRange, GRADIENTS } from './format';
 import { saveCardImage } from './shareCard';
+import { busiestMonth, conversationPairs, fmtMonth, longestSilence, longestStreak } from './insights';
 
 /** A story card as plain data, so the same card renders on screen and as a PNG share image. */
 export interface StoryCard {
@@ -64,6 +65,50 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
         ...(night > 0 ? [`${fmtNum(night)} were sent between midnight and 5 AM. Go to sleep.`] : []),
       ],
     });
+  }
+
+  const streak = longestStreak(bundle.cube.days);
+  if (streak && streak.length >= 3) {
+    const silence = longestSilence(bundle.cube.days);
+    out.push({
+      key: 'streak',
+      label: 'Longest streak',
+      big: `${fmtNum(streak.length)} days`,
+      lines: [
+        `in a row with messages, from ${fmtDay(streak.from)} to ${fmtDay(streak.to)}.`,
+        ...(silence && silence.days >= 3 ? [`Longest silence: ${fmtNum(silence.days)} days, after ${fmtDay(silence.from)}.`] : []),
+      ],
+    });
+  }
+
+  const month = busiestMonth(bundle);
+  if (month && bundle.cube.days.length > 31) {
+    out.push({ key: 'month', label: 'Busiest month', big: fmtMonth(month.month), lines: [`${fmtNum(month.messages)} messages`] });
+  }
+
+  const name = (id: string) => people.find((p) => p.id === id)?.name ?? '?';
+  const pairs = conversationPairs(bundle);
+  if (pairs.length && people.length > 2) {
+    out.push({
+      key: 'duos',
+      label: 'The chattiest duos',
+      big: `${name(pairs[0].a)} & ${name(pairs[0].b)}`,
+      lines: [
+        `${fmtNum(pairs[0].count)} back-and-forths`,
+        ...pairs.slice(1, 3).map((p) => `${name(p.a)} & ${name(p.b)}: ${fmtNum(p.count)}`),
+      ],
+    });
+  }
+
+  if (bundle.words) {
+    const rows = people.filter((p) => bundle.words![p.id]?.length).slice(0, 7);
+    if (rows.length) {
+      out.push({
+        key: 'words',
+        label: 'Words that are so you',
+        lines: rows.map((p) => `${p.name}: "${bundle.words![p.id][0].word}"`),
+      });
+    }
   }
 
   const top = people.filter((p) => p.messages > 0).slice(0, 5);

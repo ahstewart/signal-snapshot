@@ -29,6 +29,11 @@ export interface SnapshotCube {
   reactions: [number, number, number][];
   topEmojiGiven: Record<string, { emoji: string; count: number }[]>;
   topEmojiReceived: Record<string, { emoji: string; count: number }[]>;
+  /**
+   * [fromPersonIndex, toPersonIndex, count]: `from` wrote right after `to` (same chat, within
+   * 10 minutes). A proxy for who talks to whom. Absent in bundles made before it existed.
+   */
+  replies?: [number, number, number][];
 }
 
 export interface SnapshotBundle {
@@ -48,4 +53,6 @@ export interface SnapshotBundle {
   cube: SnapshotCube;
   individual: Record<string, IndividualStatsData>;
   blurbs: Record<string, string>;
+  /** personId -> signature words. Only present when the creator opted in and reviewed them. */
+  words?: Record<string, { word: string; count: number }[]>;
 }

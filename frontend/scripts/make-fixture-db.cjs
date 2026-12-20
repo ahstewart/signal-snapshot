@@ -24,6 +24,7 @@ function rand() {
   t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
   return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
 }
+const PET_WORDS = ['pickleball', 'kombucha', 'spreadsheet', 'sourdough', 'bouldering', 'synthwave', 'crossword', 'espresso'];
 const pick = (arr) => arr[Math.floor(rand() * arr.length)];
 const uuid = () => 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
   const r = Math.floor(rand() * 16);
@@ -108,6 +109,9 @@ const EMOJI = ['❤️', '😂', '👍', '😮', '😢', '🙏', '🔥', '👎',
       const id = uuid();
       const len = 1 + Math.floor(rand() * 14);
       let body = Array.from({ length: len }, () => pick(WORDS)).join(' ');
+      // Everyone has a pet word (for signature words). Deterministic, so the RNG sequence and every
+      // other fixture number stay the same.
+      if (len % 3 === 0) body += ` ${PET_WORDS[g.members.indexOf(author) % PET_WORDS.length]}`;
       const mention = rand() < 0.05 ? pick(g.members.filter((m) => m !== author)) : null;
       if (mention) body = `￼ ${body}`;
       const hasAttachments = rand() < 0.08 ? 1 : 0;

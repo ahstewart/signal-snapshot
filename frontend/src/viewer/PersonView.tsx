@@ -1,7 +1,8 @@
 import React from 'react';
-import { Box, Divider, Grid, Paper, Typography } from '@mui/material';
+import { Box, Chip, Divider, Grid, Paper, Typography } from '@mui/material';
 import type { SnapshotBundle } from '../core/snapshot/types';
 import { fmtNum, GRADIENTS } from './format';
+import { badgesFor, ordinalBadge, talksMostWith } from './insights';
 
 /** One person's page in a snapshot: their numbers, awards, blurb and (if included) most popular message. */
 const PersonView: React.FC<{ bundle: SnapshotBundle; personId: string }> = ({ bundle, personId }) => {
@@ -15,6 +16,10 @@ const PersonView: React.FC<{ bundle: SnapshotBundle; personId: string }> = ({ bu
   const rank = idx + 1;
   const topGiven = bundle.cube.topEmojiGiven[personId] ?? [];
   const topReceived = bundle.cube.topEmojiReceived[personId] ?? [];
+  const badges = badgesFor(bundle, personId);
+  const partner = talksMostWith(bundle, personId);
+  const partnerName = partner && bundle.people.find((p) => p.id === partner.personId)?.name;
+  const words = bundle.words?.[personId] ?? [];
 
   const Stat = ({ label, value }: { label: string; value: React.ReactNode }) => (
     <Grid item xs={6} md={3}>
@@ -37,6 +42,13 @@ const PersonView: React.FC<{ bundle: SnapshotBundle; personId: string }> = ({ bu
         </Typography>
         {awards.length > 0 && (
           <Typography sx={{ mt: 1.5, fontWeight: 700 }}>🏆 {awards.map(([k, a]) => a.title ?? k).join(' · ')}</Typography>
+        )}
+        {badges.length > 0 && (
+          <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1.5 }}>
+            {badges.map((b) => (
+              <Chip key={b.key} label={ordinalBadge(b)} sx={{ bgcolor: 'rgba(255,255,255,0.22)', color: 'white', fontWeight: 700 }} />
+            ))}
+          </Box>
         )}
       </Box>
 
@@ -75,6 +87,29 @@ const PersonView: React.FC<{ bundle: SnapshotBundle; personId: string }> = ({ bu
             )}
           </Paper>
         </Grid>
+        {(partnerName || words.length > 0) && (
+          <Grid item xs={12} md={6}>
+            <Paper sx={{ p: 2, height: '100%' }}>
+              {partnerName && (
+                <Typography>
+                  Talks most with <b>{partnerName}</b> ({fmtNum(partner!.count)} back-and-forths)
+                </Typography>
+              )}
+              {words.length > 0 && (
+                <>
+                  <Typography variant="subtitle1" sx={{ fontWeight: 700, mt: partnerName ? 1.5 : 0 }}>
+                    Signature words
+                  </Typography>
+                  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 1 }}>
+                    {words.map((w) => (
+                      <Chip key={w.word} label={`${w.word} ×${fmtNum(w.count)}`} />
+                    ))}
+                  </Box>
+                </>
+              )}
+            </Paper>
+          </Grid>
+        )}
         {stats?.mostPopularMessage && (
           <Grid item xs={12} md={6}>
             <Paper sx={{ p: 2, height: '100%' }}>

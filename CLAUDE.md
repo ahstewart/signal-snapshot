@@ -92,12 +92,14 @@ Debug flags (env, read at build time): `VITE_DEBUG_DB`, `VITE_DEBUG_AWARDS`.
   never load the worker or WASM. `utils/staticSnapshot` is a dynamic import.
 - **Wrapped (snapshots v2):**
   - `core/snapshot/build.ts` turns the canonical DB into a `SnapshotBundle`: pseudonymous ids (`p1`,
-    `c1`), no ACIs/group ids/phone numbers, only the chosen chats and period. Quotes are opt-in.
+    `c1`), no ACIs/group ids/phone numbers, only the chosen chats and period. Quotes and signature words (`core/words.ts`) are opt-in and reviewed in the builder.
     Tests in `snapshot.test.ts` check nothing else leaks; keep them passing when adding fields.
   - `core/snapshot/codec.ts`: `.snap` = AES-256-GCM(gzip(JSON)), key in the link; `.snapshot` = plain
     gzip for files shared directly.
   - `src/viewer/` renders a bundle with no worker or DB: `StoryMode` (tap-through cards),
-    `CubeExplorer` (person × day × hour data), `PersonView`, and the shared `Dashboard`.
+    `CubeExplorer` (person × day × hour data), `PersonView`, `insights.ts` (streaks, badges, duos;
+    pure and unit-tested), `shareCard.ts` (PNG via Canvas 2D), and the shared `Dashboard`. New bundle
+    fields must be optional so older `.snap` files keep opening.
   - Publishing = drop the downloaded `.snap` into `frontend/public/snapshots/` and deploy.
 - **`app/`** (Python) is not used by the frontend. `main.py`/`analytics.py` are an old FastAPI CSV
   prototype. `merge_dbs.py` (merges two Signal DBs, matching conversations by name), `chat_export.py`

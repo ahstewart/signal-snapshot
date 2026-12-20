@@ -368,7 +368,11 @@ It only needs a **sources table and a dedupe upsert**, so plan it into Phase 2.
       worker, the WASM engine or the legacy snapshot data.
 
 ### Phase 4: Richer analytics and polish (ongoing)
-- [ ] The new metrics from §4.4; year-over-year comparison.
+- [x] Wrapped extras (2026-12-20): longest streak and silence, busiest month, chattiest duos (reply
+      counts: next message by someone else within 10 min), ranking badges so everyone gets one, "talks
+      most with", and opt-in, reviewable **signature words** (weighted log-odds vs. the rest of the group).
+- [ ] Remaining §4.4 metrics: median reply latency, link domains, calls/pins/polls from the Desktop DB,
+      year-over-year comparison.
 - [ ] PWA/offline; opt-in OPFS persistence.
 - [ ] Optional: a local in-browser LLM (WebGPU, e.g. WebLLM) for blurbs. Gate it behind an explicit
       opt-in, since model weights download from a CDN (no user data is sent). Revisit when small models
