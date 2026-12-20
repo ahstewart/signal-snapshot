@@ -318,20 +318,24 @@ It only needs a **sources table and a dedupe upsert**, so plan it into Phase 2.
 - [x] Strict CSP meta tag. Synthetic fixture generator (`scripts/make-fixture-db.js`). Playwright privacy
       e2e test (`e2e/privacy.spec.ts`), pulled forward from Phase 1.
 
-### Phase 1: Foundation (~1 week)
-- [ ] Migrate CRA → Vite. Drop `react-app-rewired`, polyfills, CryptoJS and the unused deps. One chart
-      library (Recharts).
-- [ ] Add a worker plus Comlink with a single long-lived DB. Remove the per-call `createDatabaseFromBuffer`.
-- [ ] Define the canonical schema. Write a plaintext-SQLite importer that maps today's queries onto it.
-- [ ] Port existing metrics to the registry, fixing the timezone, date-range, reaction-timestamp, year and
-      📁 bugs.
-- [ ] Tests:
-  - A synthetic fixture generator: a fake Signal DB built from `decrypted_schema.sql` minus key tables,
-    plus a fake JSON export.
-  - Vitest golden tests.
-  - A Playwright smoke test that **fails if any request leaves the origin**: a privacy regression test.
-- [ ] Add the CSP meta tag; self-host fonts. Delete `Home.tsx`, `app/` (move anything worth keeping to
-      `tools/`), `decrypt/` binaries and the stale copilot instructions.
+### Phase 1: Foundation (~1 week): done 2026-12-20
+- [x] Migrate CRA → Vite (Vite 8, Vitest, Playwright). Dropped `react-app-rewired`, polyfills, CryptoJS,
+      chart.js and the unused deps. Recharts is the only chart library.
+- [x] Add a worker plus Comlink with a single long-lived DB (`src/worker`). The worker starts from a
+      `blob:` URL so it inherits the page CSP; the e2e test proves a cross-origin fetch from it is blocked.
+- [x] Canonical schema plus a plaintext Signal Desktop importer (`src/core`). Re-importing merges by
+      `conversation|author|sent_at`.
+- [x] Port the metrics, fixing the timezone/DST, date-range, reaction-timestamp, hardcoded-year and 📁
+      bugs. The UI has a shared period filter.
+  - New generic awards: voice notes, GIFs, stickers, edits, replies, icebreaker.
+  - Group in-jokes are configurable `customAwards`.
+- [x] Tests:
+  - A synthetic fixture generator (`npm run fixture`, built from the 2026 schema).
+  - Hand-built Signal DBs in Vitest (16 tests, including DST).
+  - The Playwright privacy test.
+- [x] CSP meta tag. Deleted `Home.tsx` and the stale copilot instructions.
+  - Deferred with the data cleanup: `app/`, which still holds the owner's summaries and merged export.
+  - Deferred to Phase 2: the `public/decrypt` binaries, which are still linked from onboarding.
 
 ### Phase 2: Ingestion (~1–2 weeks)
 - [x] **Spike:** document the JSON format (Desktop export) → [signal-export-format.md](signal-export-format.md).

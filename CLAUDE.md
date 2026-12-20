@@ -21,57 +21,67 @@ history into analytics and "Wrapped"-style shareable summaries. The improvement 
 
 ## Commands
 
-All frontend work happens in `frontend/`:
+All frontend work happens in `frontend/` (Vite 8, Vitest, Playwright):
 
 ```bash
 cd frontend
 npm install
-npm start            # dev server on :3000 (react-app-rewired / CRA 5)
-npm run build        # production build -> frontend/build
+npm start            # Vite dev server on :3000
+npm run build        # tsc --noEmit && vite build -> frontend/build
 npx tsc --noEmit     # type-check
+npm test             # Vitest unit tests (src/**/*.test.ts, Node, synthetic data only)
 npm run fixture      # generate the synthetic Signal DB -> test-fixtures/synthetic-signal.sqlite
 npm run test:e2e     # Playwright (local Chrome, headless) against build/: run `npm run build` first
 npm run deploy       # builds, then pushes build/ to gh-pages (CNAME www.signalsnapshot.com)
 ```
 
 **Privacy enforcement:**
-- `public/index.html` carries a strict **Content-Security-Policy** meta tag (`connect-src 'self'`, no
-  third-party scripts).
-- `e2e/privacy.spec.ts` fails if any request leaves the origin or the policy blocks anything.
+- `vite.config.ts` injects a strict **Content-Security-Policy** meta tag into `index.html`
+  (`connect-src 'self'`, no third-party scripts). Dev uses a slightly looser policy for HMR only.
+- The analytics worker is started from a `blob:` URL (`src/worker/client.ts`) so it **inherits** the
+  page CSP. A worker loaded from a plain URL would get no policy on GitHub Pages. Keep it that way.
+- `e2e/privacy.spec.ts` fails if any request leaves the origin, if the policy blocks anything during
+  normal use, or if the worker can fetch another origin.
 - Never loosen the policy to make a feature work. Bundle the asset locally instead.
-- Dev mode avoids `eval` source maps so the same policy holds there (`config-overrides.js`).
 
-Debug flags (env, read at build time): `REACT_APP_DEBUG_DB`, `REACT_APP_DEBUG_EXPORT`, `REACT_APP_DEBUG_AWARDS`.
+Debug flags (env, read at build time): `VITE_DEBUG_DB`, `VITE_DEBUG_AWARDS`.
 
 ## Architecture (current state)
 
-- **Stack:** React 18 + TypeScript, MUI 5, Recharts (plus chart.js in `UserStatsComparison.tsx`), sql.js
-  (WASM SQLite), HashRouter. The build is CRA 5 via `react-app-rewired` (`config-overrides.js`).
-  `config/webpack.config.override.js` is not wired in.
-- **Data flow:** `App.tsx` reads the uploaded file into an `ArrayBuffer`. Effects call
-  `loadUsers` / `loadDatabase` / `loadIndividualStats` in `utils/database.ts`. **Each call builds a new
-  sql.js `Database` from the full buffer** and never closes it. A filter change re-parses the whole DB.
-  Everything runs on the main thread.
-- **`utils/database.ts`** holds every SQL query: KPIs, by-day and by-hour counts, awards
-  (`awardQueries`), emotion rankings (`calculateEmotionRankings`) and individual stats. Filters are
-  string-interpolated into SQL through `buildWhereClause` / `dateClauseForAlias`.
-- **Decryption:** only plaintext SQLite works. `decryptDatabase()` (CryptoJS AES over the whole file)
-  doesn't implement SQLCipher and can't decrypt a real Signal DB. Users get plaintext through the
-  external `signal-decrypt` tool (binaries in `frontend/public/decrypt/`, key-finder source in
-  `decrypt/decrypt_key.py`, Windows-only because of `win32crypt`).
+- **Stack:** React 18 + TypeScript, MUI 5, Recharts, sql.js (WASM SQLite), Comlink, HashRouter, Vite.
+- **`src/core/`**: the analytics engine. Pure TS, so it runs in the worker and in Vitest.
+  - `schema.ts`: the **canonical schema** (person, conversation, conversation_member, message, reaction,
+    mention, source). Every importer writes into it, and every metric reads only from it.
+    - `person.id` = ACI.
+    - `conversation.id` = `group:<groupId>` | `direct:<ACI>`.
+    - `message.id` = `<conversation>|<author>|<sent_at>`, so the same message from two sources merges.
+  - `importers/signalDesktopSqlite.ts`: plaintext Signal Desktop DB -> canonical. It reads only
+    conversations/messages/reactions/mentions/edited_messages and explicit non-key columns of
+    message_attachments.
+  - `metrics.ts`: all stats. Every function takes `Filters {conversationIds, startMs, endMs, timeZone}`
+    and uses bound parameters only. Local hour/day buckets come from SQL UDFs (`local_hour`, `local_day`,
+    `local_dow`) backed by `time.ts`, which is DST-correct. Awards carry their own
+    title/suffix/description. Group in-jokes are `customAwards` (keyword or emoji), never hardcoded.
+  - `engine.ts`: one long-lived canonical DB, multiple sources (`message.sources` bitmask).
+- **`src/worker/`**: `analytics.worker.ts` exposes the engine over Comlink. `client.ts` creates the
+  worker (blob bootstrap) and passes the absolute WASM URL. The uploaded file is transferred once and
+  parsed once. Filter changes only re-query.
+- **UI:**
+  - `App.tsx` holds the filters: the period comes from `FilterBar` (all time / year / custom, in the
+    user's IANA zone), and conversation/person selection from the pages.
+  - Pages call the worker client and ignore stale responses.
+  - `AnalyticsData` keeps the legacy shape plus `meta`. `meta.hourBuckets === 'local'` distinguishes
+    engine output from the legacy static snapshot, which used UTC hours shown as Pacific time.
+- **Decryption:** only plaintext SQLite works. Encrypted files get a clear error. Users get plaintext
+  through the external `signal-decrypt` tool (binaries in `frontend/public/decrypt/`). In-browser
+  SQLCipher and the JSON-export importer are Phase 2.
 - **Routes:** `/app/{summary,groupchats,oneonones,individual}` is the live app.
-  `/s/:snapshotId/{groupchats,individual}` is snapshot mode, which renders `STATIC_SNAPSHOT` (hardcoded in
-  `utils/staticSnapshot.ts`, merged with roasts from `utils/userSummaries.ts`). The snapshot ID isn't
-  checked. `/snapshot` redirects to `HARDCODED_SNAPSHOT_ID`.
-- **Export:** `utils/export.ts#createDashboardHtml` builds a standalone HTML file. The viewer is a
-  hand-written duplicate of the dashboard inside a template string, compiled in the browser by Babel
-  standalone. It loads React, MUI and Recharts from jsDelivr and fonts from Google, so it needs a network
-  connection and doesn't share code with the main components.
-- **AI:** the in-browser DistilBART summarizer was removed in Phase 0 because it fetched models from
-  Hugging Face and a CDN. Per-person blurbs come from snapshot data (`userSummaries.ts`).
-- **Unused or dead code:** `components/Home.tsx` (not routed). Packages `axios`, `lodash`, `node-fetch`,
-  `file-saver`, `path-browserify` and `sql-wasm` aren't imported anywhere. `gh-pages` sits in
-  `dependencies`.
+  `/s/:snapshotId/{groupchats,individual}` is the legacy snapshot mode, rendering `STATIC_SNAPSHOT`
+  (`utils/staticSnapshot.ts` + `utils/userSummaries.ts`). The snapshot ID isn't checked. Phase 3 replaces
+  this with encrypted snapshot bundles.
+- **Export:** `utils/exportFlow.ts` computes the data in the worker, then
+  `utils/export.ts#createDashboardHtml` builds a standalone HTML file. That viewer still loads React,
+  MUI and Recharts from jsDelivr when the *recipient* opens it. Phase 3 replaces it.
 - **`app/`** (Python) is not used by the frontend. `main.py`/`analytics.py` are an old FastAPI CSV
   prototype. `merge_dbs.py` (merges two Signal DBs, matching conversations by name), `chat_export.py`
   and `parse_by_user.py` (prepare per-user text for an external LLM) are one-off scripts with hardcoded
@@ -117,8 +127,7 @@ Tables worth using for analytics (in the 2026 schema):
 - **Timestamps** are ms since epoch, in UTC.
   - `messages.sent_at` is the canonical send time.
   - `reactions.timestamp` is when the reaction was made. `reactions.messageReceivedAt` is when the
-    *target message* arrived. Filter reactions by date on `timestamp`; current code wrongly uses
-    `messageReceivedAt`.
+    *target message* arrived. Filter reactions by date on `timestamp`.
 - `json_extract(conversations.json, '$.messageCount')` is a **lifetime** count. For filtered views,
   count rows in `messages`.
 - Group membership comes from `conversations.members` (space-separated). The current `memberCount`
@@ -135,15 +144,18 @@ JSONL, local integer IDs, no self ACI, no group id) is documented in
 `node tools/export-structure.js <export-dir>` prints a structure-only summary of an export (field paths,
 types, counts, no content). Use it to check format changes, and never read raw export content.
 
-## Known analytics bugs (fix rather than copy)
+## Legacy analytics bugs (fixed in `src/core`; don't reintroduce)
 
-- Times are shifted by a hardcoded `-7 hours` ("Pacific") in the SQL and `+7` in the `Dashboard` hourly
-  chart, which ignores DST. `by_hour` is UTC.
-- `hottest_newbie` hardcodes 2025 (`1735689600000`). The UI hardcodes "2025" and "Units 2025".
-- `topUsersByMessageCount`, `topUsersByReactionCount` and `calculateEmotionRankings` ignore `dateRange`.
-- `most_unique_emojis` ("The Fuzz") counts 📁 reactions. `gayest` and `putting_from_the_rough` are
-  keyword counts. These are group in-jokes hardcoded into the general tool.
-- Export passes `key = undefined`, so it only works on plaintext DBs.
+The pre-2026 `utils/database.ts` (deleted) had these. The engine has tests for each one.
+- A hardcoded `-7h`/`+7h` "Pacific" shift that ignored DST. Bucket with the `local_*` UDFs instead.
+- Reactions dated by `messageReceivedAt`. Use `reactions.timestamp` (canonical `reaction.reacted_at`).
+- Top users and emotion rankings ignored the date range.
+- `hottest_newbie` hardcoded 2025.
+- "Unique emojis" counted 📁 reactions.
+- `gayest`/`putting_from_the_rough` were in-jokes. They're now `customAwards`.
+
+Still legacy: snapshot mode (`/s/...`) shows "2025"/"Units 2025" titles and the old award names.
+That's intentional for the 2025 static snapshot until Phase 3.
 
 ## Conventions
 
