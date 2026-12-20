@@ -1,10 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Alert, AppBar, Autocomplete, Box, Button, CircularProgress, Container, Tab, Tabs, TextField, Toolbar, Typography } from '@mui/material';
-import Dashboard from '../components/Dashboard';
 import { decodeSnapshotFile, decryptSnapshot } from '../core/snapshot/codec';
 import type { SnapshotBundle } from '../core/snapshot/types';
-import CubeExplorer from './CubeExplorer';
+import ExploreView from './ExploreView';
 import { fmtRange } from './format';
 import PersonView from './PersonView';
 import StoryMode from './StoryMode';
@@ -55,18 +54,7 @@ export const SnapshotView: React.FC<{ bundle: SnapshotBundle; banner?: React.Rea
         {view === 'story' && <StoryMode bundle={bundle} onPickPerson={pickPerson} />}
         {view === 'explore' && (
           <Box sx={{ px: { xs: 1.5, md: 0 }, py: 2 }}>
-            <CubeExplorer bundle={bundle} />
-            <Dashboard
-              data={bundle.analytics}
-              loading={false}
-              error={null}
-              conversations={[]}
-              selectedConversationIds={[]}
-              onConversationSelect={() => {}}
-              title="All the stats"
-              subtitle={bundle.meta.conversations.map((c) => c.name).join(' · ')}
-              hideConversationPicker
-            />
+            <ExploreView bundle={bundle} onPickPerson={pickPerson} />
           </Box>
         )}
         {view === 'people' && (

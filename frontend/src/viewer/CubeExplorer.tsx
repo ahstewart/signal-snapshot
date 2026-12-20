@@ -1,10 +1,38 @@
 import React, { useMemo, useState } from 'react';
-import { Box, FormControl, Grid, InputLabel, MenuItem, Paper, Select, Table, TableBody, TableCell, TableHead, TableRow, Tooltip, Typography } from '@mui/material';
+import { Box, Chip, FormControl, InputLabel, MenuItem, Select, Tooltip, Typography } from '@mui/material';
+import { Timeline as ActivityIcon } from '@mui/icons-material';
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip as ChartTooltip, XAxis, YAxis } from 'recharts';
 import type { SnapshotBundle } from '../core/snapshot/types';
-import { fmtNum } from './format';
+import { fmtHour, fmtNum } from './format';
+import { fmtMonth, fmtShortMonth } from './insights';
+import { ACCENT, Section, SubTitle } from './ui';
 
 const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const HOUR_TICKS: Record<number, string> = { 0: '12a', 6: '6a', 12: '12p', 18: '6p' };
+
+/** A short ranked list with proportional bars, e.g. who someone reacts to most. */
+const RankedBars: React.FC<{ title: string; rows: { name: string; n: number }[]; color: string }> = ({ title, rows, color }) => {
+  const max = Math.max(1, ...rows.map((r) => r.n));
+  return (
+    <Box>
+      <SubTitle>{title}</SubTitle>
+      {rows.length === 0 && <Typography color="text.secondary">Nobody yet</Typography>}
+      {rows.map((r) => (
+        <Box key={r.name} sx={{ mb: 1 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1 }}>
+            <Typography sx={{ fontWeight: 600 }} noWrap>
+              {r.name}
+            </Typography>
+            <Typography color="text.secondary">{fmtNum(r.n)}</Typography>
+          </Box>
+          <Box sx={{ height: 6, borderRadius: 3, bgcolor: `${color}1f` }}>
+            <Box sx={{ height: '100%', width: `${(r.n / max) * 100}%`, borderRadius: 3, bgcolor: color }} />
+          </Box>
+        </Box>
+      ))}
+    </Box>
+  );
+};
 
 /** Interactive exploration over the snapshot's pre-aggregated cube: filter by person and month. */
 const CubeExplorer: React.FC<{ bundle: SnapshotBundle; initialPerson?: string }> = ({ bundle, initialPerson }) => {
@@ -12,6 +40,7 @@ const CubeExplorer: React.FC<{ bundle: SnapshotBundle; initialPerson?: string }>
   const [person, setPerson] = useState<string>(initialPerson ?? 'all');
   const [month, setMonth] = useState<string>('all');
   const pIndex = person === 'all' ? -1 : people.findIndex((p) => p.id === person);
+  const who = pIndex >= 0 ? people[pIndex].name : 'everyone';
   const months = useMemo(() => [...new Set(cube.days.map((d) => d.slice(0, 7)))], [cube.days]);
 
   const series = useMemo(() => {
@@ -26,6 +55,9 @@ const CubeExplorer: React.FC<{ bundle: SnapshotBundle; initialPerson?: string }>
     return [...byKey.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([key, count]) => ({ key, count }));
   }, [cube, pIndex, month]);
   const total = series.reduce((s, x) => s + x.count, 0);
+  const tickLabel = (key: string) => (month === 'all' ? fmtShortMonth(key) : String(Number(key.slice(8))));
+  const tooltipLabel = (key: string) =>
+    month === 'all' ? fmtMonth(key) : new Date(`${key}T12:00:00Z`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
 
   const heat = useMemo(() => {
     const out = new Array(168).fill(0);
@@ -46,13 +78,24 @@ const CubeExplorer: React.FC<{ bundle: SnapshotBundle; initialPerson?: string }>
       if (a === pIndex) to.set(b, (to.get(b) ?? 0) + n);
       if (b === pIndex) from.set(a, (from.get(a) ?? 0) + n);
     }
-    const rank = (m: Map<number, number>) => [...m.entries()].sort((x, y) => y[1] - x[1]).slice(0, 5).map(([i, n]) => ({ name: people[i]?.name ?? '?', n }));
+    const rank = (m: Map<number, number>) =>
+      [...m.entries()]
+        .sort((x, y) => y[1] - x[1])
+        .slice(0, 5)
+        .map(([i, n]) => ({ name: people[i]?.name ?? '?', n }));
     return { to: rank(to), from: rank(from) };
   }, [cube.reactions, pIndex, people]);
+  const favourites = cube.topEmojiGiven[person] ?? [];
 
   return (
-    <Box data-testid="explore-cube">
-      <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mb: 2 }}>
+    <Section
+      testId="explore-cube"
+      title="Activity"
+      subtitle="Pick a person or a month to dig into when the chat was busy"
+      icon={<ActivityIcon fontSize="small" />}
+      accent={ACCENT.time}
+    >
+      <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center', mb: 3 }}>
         <FormControl size="small" sx={{ minWidth: 200 }}>
           <InputLabel id="cube-person">Person</InputLabel>
           <Select labelId="cube-person" label="Person" value={person} onChange={(e) => setPerson(e.target.value)}>
@@ -64,97 +107,78 @@ const CubeExplorer: React.FC<{ bundle: SnapshotBundle; initialPerson?: string }>
             ))}
           </Select>
         </FormControl>
-        <FormControl size="small" sx={{ minWidth: 160 }}>
+        <FormControl size="small" sx={{ minWidth: 180 }}>
           <InputLabel id="cube-month">Month</InputLabel>
           <Select labelId="cube-month" label="Month" value={month} onChange={(e) => setMonth(e.target.value)}>
             <MenuItem value="all">Whole period</MenuItem>
             {months.map((m) => (
               <MenuItem key={m} value={m}>
-                {new Date(`${m}-15T12:00:00Z`).toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' })}
+                {fmtMonth(m)}
               </MenuItem>
             ))}
           </Select>
         </FormControl>
-        <Typography sx={{ alignSelf: 'center' }} color="text.secondary">
-          {fmtNum(total)} messages
+        <Chip label={`${fmtNum(total)} messages`} sx={{ fontWeight: 700, bgcolor: `${ACCENT.time}1f`, color: ACCENT.time }} />
+      </Box>
+
+      <SubTitle>
+        Messages per {month === 'all' ? 'month' : 'day'}
+        {month !== 'all' ? ` · ${fmtMonth(month)}` : ''}
+      </SubTitle>
+      <Box sx={{ height: 240, mb: 3 }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={series} margin={{ top: 5, right: 5, bottom: 0, left: -10 }}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} />
+            <XAxis dataKey="key" tickFormatter={tickLabel} tick={{ fontSize: 11 }} interval="preserveStartEnd" />
+            <YAxis width={44} tick={{ fontSize: 11 }} allowDecimals={false} />
+            <ChartTooltip labelFormatter={(k) => tooltipLabel(String(k))} formatter={(v) => [fmtNum(Number(v)), 'Messages']} />
+            <Bar dataKey="count" name="Messages" fill={ACCENT.time} radius={[4, 4, 0, 0]} />
+          </BarChart>
+        </ResponsiveContainer>
+      </Box>
+
+      <SubTitle>When {who} texts · by weekday and hour</SubTitle>
+      <Box sx={{ overflowX: 'auto', mb: reactRows ? 3 : 0 }}>
+        <Box sx={{ display: 'grid', gridTemplateColumns: '34px repeat(24, minmax(9px, 1fr))', gap: '3px', minWidth: 300 }}>
+          <Box />
+          {Array.from({ length: 24 }, (_, h) => (
+            <Typography key={h} variant="caption" color="text.secondary" sx={{ fontSize: 10, whiteSpace: 'nowrap' }}>
+              {HOUR_TICKS[h] ?? ''}
+            </Typography>
+          ))}
+          {DAYS.map((d, wd) => (
+            <React.Fragment key={d}>
+              <Typography variant="caption" color="text.secondary" sx={{ lineHeight: '18px' }}>
+                {d}
+              </Typography>
+              {Array.from({ length: 24 }, (_, h) => {
+                const n = heat[wd * 24 + h];
+                return (
+                  <Tooltip key={h} title={`${d} ${fmtHour(h)} · ${fmtNum(n)} messages`}>
+                    <Box sx={{ height: 18, borderRadius: '3px', bgcolor: `rgba(123,79,224,${n ? 0.12 + 0.88 * (n / heatMax) : 0.05})` }} />
+                  </Tooltip>
+                );
+              })}
+            </React.Fragment>
+          ))}
+        </Box>
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+          Whole period, {bundle.meta.timeZone} time. Darker = more messages.
         </Typography>
       </Box>
 
-      <Grid container spacing={2}>
-        <Grid item xs={12}>
-          <Paper sx={{ p: 2, height: 300 }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-              Messages per {month === 'all' ? 'month' : 'day'}
+      {reactRows && (
+        <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' }, gap: 3 }}>
+          <RankedBars title={`${who} reacts most to`} rows={reactRows.to} color={ACCENT.reactions} />
+          <RankedBars title={`${who} gets most reactions from`} rows={reactRows.from} color={ACCENT.glance} />
+          {favourites.length > 0 && (
+            <Typography sx={{ gridColumn: '1 / -1' }}>
+              Favourite reactions: <span style={{ fontSize: '1.2rem' }}>{favourites.map((e) => `${e.emoji} ${fmtNum(e.count)}`).join('   ')}</span>
             </Typography>
-            <ResponsiveContainer width="100%" height="88%">
-              <BarChart data={series}>
-                <CartesianGrid strokeDasharray="3 3" />
-                <XAxis dataKey="key" tick={{ fontSize: 11 }} />
-                <YAxis width={40} tick={{ fontSize: 11 }} allowDecimals={false} />
-                <ChartTooltip />
-                <Bar dataKey="count" name="Messages" fill="#7b4fe0" />
-              </BarChart>
-            </ResponsiveContainer>
-          </Paper>
-        </Grid>
-        <Grid item xs={12} md={reactRows ? 7 : 12}>
-          <Paper sx={{ p: 2, overflowX: 'auto' }}>
-            <Typography variant="subtitle1" sx={{ fontWeight: 700, mb: 1 }}>
-              When {person === 'all' ? 'everyone' : people[pIndex]?.name} texts (whole period, {bundle.meta.timeZone})
-            </Typography>
-            <Box sx={{ display: 'grid', gridTemplateColumns: '30px repeat(24, minmax(8px, 1fr))', gap: '2px', minWidth: 280 }}>
-              <Box />
-              {Array.from({ length: 24 }, (_, h) => (
-                <Typography key={h} variant="caption" sx={{ textAlign: 'center', fontSize: 9 }}>
-                  {h % 3 === 0 ? h : ''}
-                </Typography>
-              ))}
-              {DAYS.map((d, wd) => (
-                <React.Fragment key={d}>
-                  <Typography variant="caption">{d}</Typography>
-                  {Array.from({ length: 24 }, (_, h) => {
-                    const n = heat[wd * 24 + h];
-                    return (
-                      <Tooltip key={h} title={`${d} ${h}:00 · ${n} messages`}>
-                        <Box sx={{ height: 16, borderRadius: '2px', bgcolor: `rgba(123,79,224,${n ? 0.12 + 0.88 * (n / heatMax) : 0.04})` }} />
-                      </Tooltip>
-                    );
-                  })}
-                </React.Fragment>
-              ))}
-            </Box>
-          </Paper>
-        </Grid>
-        {reactRows && (
-          <Grid item xs={12} md={5}>
-            <Paper sx={{ p: 2 }}>
-              <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>
-                Reactions (whole period)
-              </Typography>
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>Reacts most to</TableCell>
-                    <TableCell>Gets most reactions from</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {Array.from({ length: Math.max(reactRows.to.length, reactRows.from.length) }, (_, k) => (
-                    <TableRow key={k}>
-                      <TableCell>{reactRows.to[k] ? `${reactRows.to[k].name} (${reactRows.to[k].n})` : ''}</TableCell>
-                      <TableCell>{reactRows.from[k] ? `${reactRows.from[k].name} (${reactRows.from[k].n})` : ''}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              <Typography variant="body2" sx={{ mt: 1.5 }}>
-                Favourite reactions: {(cube.topEmojiGiven[person] ?? []).map((e) => `${e.emoji}×${e.count}`).join('  ') || '–'}
-              </Typography>
-            </Paper>
-          </Grid>
-        )}
-      </Grid>
-    </Box>
+          )}
+        </Box>
+      )}
+    </Section>
   );
 };
 

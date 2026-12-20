@@ -110,7 +110,10 @@ or link to it (whoever owns it now controls those links).
   - `src/viewer/` renders a bundle with no worker or DB: `StoryMode` (tap-through cards; the card
     list itself is built by the pure, tested `storyCards.ts`, which must not import React/MUI),
     `CubeExplorer` (person × day × hour data), `PersonView`, `insights.ts` (streaks, badges, duos;
-    pure and unit-tested), `shareCard.ts` (PNG via Canvas 2D), and the shared `Dashboard`. New bundle
+    pure and unit-tested), `shareCard.ts` (PNG via Canvas 2D), `ExploreView` (+ `CubeExplorer`
+    filters) and `rankings.ts` (ranking titles/notes shared by story and Explore). `ui.tsx` holds the
+    coloured `Section`/`Tiles`/`Stat` blocks both pages use. The viewer no longer uses `components/Dashboard`
+    (that stays for the live app and the legacy `/s/` page). New bundle
     fields must be optional so older `.snap` files keep opening.
   - Publishing = drop the downloaded `.snap` into `frontend/public/snapshots/` and deploy.
 - **`app/`** (Python) is not used by the frontend. `main.py`/`analytics.py` are an old FastAPI CSV

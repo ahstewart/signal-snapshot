@@ -50,7 +50,12 @@ test('previews a Wrapped, publishes it as an encrypted link and opens it', async
   await expect(page.getByTestId('story')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Test Wrapped 2026').first()).toBeVisible();
   await page.getByRole('tab', { name: 'Explore' }).click();
-  await expect(page.getByText('Total Messages').last()).toBeVisible();
+  const explore = page.getByTestId('explore-view');
+  await expect(explore.getByText('At a glance')).toBeVisible();
+  await expect(explore.getByText('😂 Funniest')).toBeVisible();
+  // Tapping an award winner opens their page.
+  await page.getByTestId('explore-awards').getByRole('button').first().click();
+  await expect(page.getByTestId('person-view')).toBeVisible();
   await page.getByRole('tab', { name: 'People' }).click();
   await expect(page.getByText('Signature words')).toBeVisible();
   await expect(page.getByTestId('person-view').getByText(/The Yapper/)).toBeVisible();

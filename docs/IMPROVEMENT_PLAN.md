@@ -377,6 +377,8 @@ It only needs a **sources table and a dedupe upsert**, so plan it into Phase 2.
       card, then top-10 funniest / most loved / most shocking / most disliked (total plus per 100
       messages), then at most 5 starred awards (`featuredAwards`); the rest live on Explore/People.
       No "Made with" footer. The person page is redesigned into coloured, titled sections.
+      The Wrapped's Explore tab gets the same treatment (`ExploreView`): at a glance, activity filters,
+      reactions, ranking cards (all six, with per-100 rates), and every award with tappable winners.
 - [x] Awards batch 2 (2026-12-20): Conversation Killer, Speed Demon / Leaves You on Read (median reply
       time, adaptive units), Double Texter / The Monologue, Never Misses (reaction hit rate), Podcaster by
       minutes + Filibuster (longest voice note), The Pollster; Monthly MVPs story card; per-Wrapped award

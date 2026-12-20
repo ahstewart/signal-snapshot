@@ -7,6 +7,7 @@ import type { SnapshotBundle } from '../core/snapshot/types';
 import { featuredAwards } from '../core/snapshot/featured';
 import { awardAmount } from '../utils/awardText';
 import { fmtDay, fmtHour, fmtNum, fmtRange } from './format';
+import { per100, RANKING_DEFS } from './rankings';
 import { busiestMonth, conversationPairs, fmtMonth, fmtShortMonth, longestSilence, longestStreak, monthlyMvps } from './insights';
 
 /** A story card as plain data, so the same card renders on screen and as a PNG share image. */
@@ -36,39 +37,6 @@ function snapshotYear(b: SnapshotBundle): string | null {
 
 const listOf = (xs: string[]) => (xs.length <= 1 ? xs.join('') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 const pct = (n: number, total: number) => (total ? Math.round((n * 100) / total) : 0);
-
-/** Reactions per message as "per 100 messages", one decimal below 10. */
-const per100 = (rate: number) => {
-  const v = rate * 100;
-  return v >= 10 ? String(Math.round(v)) : String(Math.round(v * 10) / 10);
-};
-
-const RANKINGS: { key: 'funniestUsers' | 'mostLovedUsers' | 'mostShockingUsers' | 'mostDislikedUsers'; title: string; unit: string; note: string }[] = [
-  {
-    key: 'funniestUsers',
-    title: '😂 Funniest',
-    unit: 'laughs',
-    note: "😂 and 🤣 reactions from other people, with laughs per 100 messages in brackets. The order balances how often they got one per message against how much they posted, so neither a few lucky messages nor sheer volume wins on its own.",
-  },
-  {
-    key: 'mostLovedUsers',
-    title: '❤️ Most loved',
-    unit: 'hearts',
-    note: '❤️, 😍 and 🥰 reactions from other people, with hearts per 100 messages in brackets. The order balances how often they got one per message against how much they posted, so neither a few lucky messages nor sheer volume wins on its own.',
-  },
-  {
-    key: 'mostShockingUsers',
-    title: '😮 Most shocking',
-    unit: 'gasps',
-    note: '😮, 🤯 and 😱 reactions from other people, with gasps per 100 messages in brackets. The order balances how often they got one per message against how much they posted, so neither a few lucky messages nor sheer volume wins on its own.',
-  },
-  {
-    key: 'mostDislikedUsers',
-    title: '👎 Most disliked',
-    unit: 'thumbs down',
-    note: '👎 reactions from other people, with thumbs down per 100 messages in brackets. The order balances how often they got one per message against how much they posted, so neither a few lucky messages nor sheer volume wins on its own. Sorry.',
-  },
-];
 
 export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
   const { meta, analytics: a, people } = bundle;
@@ -215,7 +183,7 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
   }
 
   // Awards: a stage-setting card, the top-10 reaction rankings, then a few featured awards.
-  const rankings = RANKINGS.filter((r) => (a[r.key] ?? []).length > 0);
+  const rankings = RANKING_DEFS.filter((r) => r.inStory && (a[r.key] ?? []).length > 0);
   const featured = featuredAwards(a.awards, meta.featuredAwards);
   if (rankings.length || featured.length) {
     out.push({
