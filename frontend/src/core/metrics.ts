@@ -1,0 +1,671 @@
+/**
+ * Metrics over the canonical schema. Every function takes Filters and respects all of
+ * {conversationIds, startMs/endMs, timeZone}. All SQL uses bound parameters.
+ *
+ * Time-zone bucketing uses the SQL functions registered by registerTimeFunctions():
+ *   local_day(ms, tz) -> 'YYYY-MM-DD', local_hour(ms, tz) -> 0..23, local_dow(ms, tz) -> 0 (Sun)..6
+ */
+import type { Database, SqlValue } from 'sql.js';
+import { emojiKey, mergeEmojiCounts } from './emoji';
+import { all, one, placeholders } from './sql';
+import { DAY_NAMES, daysSpanned, tz } from './time';
+import type {
+  AnalyticsData,
+  Award,
+  Conversation,
+  CustomAwardDef,
+  DirectChatStats,
+  EmotionUserData,
+  Filters,
+  IndividualStatsData,
+  User,
+} from './types';
+
+export function registerTimeFunctions(db: Database) {
+  db.create_function('local_day', (ms: number, zone: string) => tz(zone).day(ms));
+  db.create_function('local_hour', (ms: number, zone: string) => tz(zone).hour(ms));
+  db.create_function('local_dow', (ms: number, zone: string) => tz(zone).weekday(ms));
+}
+
+// ---------------------------------------------------------------------------------------------
+// Scoping helpers
+
+interface Clause {
+  sql: string;
+  params: SqlValue[];
+}
+
+/** WHERE fragment (without "WHERE") restricting messages aliased `m` to the filter scope. */
+export function messageScope(f: Filters, alias = 'm', opts: { ignoreDates?: boolean } = {}): Clause {
+  const parts: string[] = ['1=1'];
+  const params: SqlValue[] = [];
+  if (f.conversationIds && f.conversationIds.length) {
+    parts.push(`${alias}.conversation_id IN ${placeholders(f.conversationIds.length)}`);
+    params.push(...f.conversationIds);
+  }
+  if (!opts.ignoreDates) {
+    if (f.startMs != null) {
+      parts.push(`${alias}.sent_at >= ?`);
+      params.push(f.startMs);
+    }
+    if (f.endMs != null) {
+      parts.push(`${alias}.sent_at <= ?`);
+      params.push(f.endMs);
+    }
+  }
+  return { sql: parts.join(' AND '), params };
+}
+
+/** Reactions are dated by when they were made (reacted_at), scoped to conversations via their message. */
+function reactionScope(f: Filters): Clause {
+  const parts: string[] = ['1=1'];
+  const params: SqlValue[] = [];
+  if (f.conversationIds && f.conversationIds.length) {
+    parts.push(`m.conversation_id IN ${placeholders(f.conversationIds.length)}`);
+    params.push(...f.conversationIds);
+  }
+  if (f.startMs != null) {
+    parts.push('r.reacted_at >= ?');
+    params.push(f.startMs);
+  }
+  if (f.endMs != null) {
+    parts.push('r.reacted_at <= ?');
+    params.push(f.endMs);
+  }
+  return { sql: parts.join(' AND '), params };
+}
+
+function personNames(db: Database): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const r of all<{ id: string; display_name: string }>(db, 'SELECT id, display_name FROM person')) {
+    out[r.id] = r.display_name;
+  }
+  return out;
+}
+
+const round = (n: number, digits = 2) => Math.round(n * 10 ** digits) / 10 ** digits;
+
+// ---------------------------------------------------------------------------------------------
+// Conversations
+
+export function listConversations(db: Database, f: Filters): Conversation[] {
+  const dateParts: string[] = [];
+  const params: SqlValue[] = [];
+  if (f.startMs != null) {
+    dateParts.push('AND m.sent_at >= ?');
+    params.push(f.startMs);
+  }
+  if (f.endMs != null) {
+    dateParts.push('AND m.sent_at <= ?');
+    params.push(f.endMs);
+  }
+  let where = '';
+  if (f.conversationIds && f.conversationIds.length) {
+    where = `WHERE c.id IN ${placeholders(f.conversationIds.length)}`;
+    params.push(...f.conversationIds);
+  }
+  const rows = all<{ id: string; name: string; kind: string; members: number; n: number; first: number | null; last: number | null }>(
+    db,
+    `SELECT c.id, c.name, c.kind,
+            (SELECT COUNT(*) FROM conversation_member cm WHERE cm.conversation_id = c.id) AS members,
+            COUNT(m.id) AS n, MIN(m.sent_at) AS first, MAX(m.sent_at) AS last
+     FROM conversation c
+     LEFT JOIN message m ON m.conversation_id = c.id ${dateParts.join(' ')}
+     ${where}
+     GROUP BY c.id
+     ORDER BY n DESC, c.name`,
+    params,
+  );
+  return rows.map((r) => {
+    // Average over the days between the first and last message in range (same definition as the KPI).
+    const days = r.first != null && r.last != null ? daysSpanned(r.first, r.last, f.timeZone) : 1;
+    return {
+      id: r.id,
+      name: r.name,
+      type: r.kind === 'group' ? 'group' : 'private',
+      memberCount: r.members,
+      messageCount: r.n,
+      avgMessagesPerDay: r.n ? round(r.n / days, 1) : 0,
+      active_at: r.last,
+      firstMessage: r.first != null ? new Date(r.first).toISOString() : undefined,
+      lastMessage: r.last != null ? new Date(r.last).toISOString() : undefined,
+    } satisfies Conversation;
+  });
+}
+
+// ---------------------------------------------------------------------------------------------
+// Reactions (computed in JS so emoji variants merge, e.g. ❤ / ❤️ / skin tones)
+
+interface ReactionRow {
+  reactor: string;
+  emoji: string;
+  author: string;
+  messageId: string;
+}
+
+function loadReactions(db: Database, f: Filters): ReactionRow[] {
+  const s = reactionScope(f);
+  return all<ReactionRow>(
+    db,
+    `SELECT r.reactor_id AS reactor, r.emoji, m.author_id AS author, r.message_id AS messageId
+     FROM reaction r JOIN message m ON m.id = r.message_id
+     WHERE ${s.sql}`,
+    s.params,
+  );
+}
+
+const EMOTIONS = {
+  laugh: ['😂', '🤣'],
+  shock: ['😮', '🤯', '😱'],
+  love: ['❤️', '😍', '🥰'],
+  dislike: ['👎'],
+  eggplant: ['🍆'],
+};
+
+function emotionRankings(reactions: ReactionRow[], messagesByAuthor: Map<string, number>, names: Record<string, string>) {
+  const name = (id: string) => names[id] ?? 'Unknown';
+  const keysOf = (emojis: string[]) => new Set(emojis.map(emojiKey));
+
+  const received = (emojis: string[]): EmotionUserData[] => {
+    const keys = keysOf(emojis);
+    const counts = new Map<string, number>();
+    for (const r of reactions) if (r.author !== r.reactor && keys.has(emojiKey(r.emoji))) counts.set(r.author, (counts.get(r.author) ?? 0) + 1);
+    return [...counts.entries()]
+      .map(([id, totalReacts]) => {
+        const n = messagesByAuthor.get(id) || 1;
+        const rate = totalReacts / n;
+        return { name: name(id), totalReacts, rate, score: rate * Math.log10(n + 1) };
+      })
+      .sort((a, b) => b.score - a.score);
+  };
+
+  const funny = (emojis: string[]): EmotionUserData[] => {
+    const keys = keysOf(emojis);
+    const counts = new Map<string, { reacts: number; msgs: Set<string> }>();
+    for (const r of reactions) {
+      if (r.author === r.reactor || !keys.has(emojiKey(r.emoji))) continue;
+      let e = counts.get(r.author);
+      if (!e) counts.set(r.author, (e = { reacts: 0, msgs: new Set() }));
+      e.reacts++;
+      e.msgs.add(r.messageId);
+    }
+    return [...counts.entries()]
+      .map(([id, { reacts, msgs }]) => {
+        const rate = reacts / (msgs.size || 1);
+        const total = messagesByAuthor.get(id) ?? 0;
+        const rawRate = total > 0 ? reacts / total : 0;
+        const score = Math.pow(rawRate, 1 / 3) * Math.pow(rate, 2 / 3) * Math.log10(Math.max(total, 1) + 1);
+        return { name: name(id), totalReacts: reacts, rate, score, rawRate };
+      })
+      .sort((a, b) => b.score - a.score);
+  };
+
+  const given = (emojis: string[]): EmotionUserData[] => {
+    const keys = keysOf(emojis);
+    const counts = new Map<string, number>();
+    for (const r of reactions) if (keys.has(emojiKey(r.emoji))) counts.set(r.reactor, (counts.get(r.reactor) ?? 0) + 1);
+    return [...counts.entries()]
+      .map(([id, totalReacts]) => {
+        const n = messagesByAuthor.get(id) || 1;
+        const rate = totalReacts / n;
+        return { name: name(id), totalReacts, rate, score: rate * Math.log10(n + 1) };
+      })
+      .sort((a, b) => b.score - a.score);
+  };
+
+  return {
+    funniestUsers: funny(EMOTIONS.laugh),
+    mostShockingUsers: received(EMOTIONS.shock),
+    mostLovedUsers: received(EMOTIONS.love),
+    mostDislikedUsers: received(EMOTIONS.dislike),
+    mostRandyUsers: given(EMOTIONS.eggplant),
+    mostThirstyUsers: received(EMOTIONS.eggplant),
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Awards
+
+interface AwardDef {
+  title: string;
+  suffix: string;
+  description: string;
+}
+
+export const AWARD_DEFS: Record<string, AwardDef> = {
+  most_messages_sent: { title: 'Chatterbox', suffix: 'messages', description: 'Sent the most messages' },
+  most_reactions_given: { title: 'Reaction Machine', suffix: 'reactions given', description: 'Reacted to the most messages' },
+  most_reactions_received: { title: 'Crowd Pleaser', suffix: 'reactions received', description: 'Got the most reactions from others' },
+  most_mentioned: { title: 'Most Wanted', suffix: 'mentions', description: 'Got @-mentioned the most' },
+  most_mentions_made: { title: 'The Summoner', suffix: 'mentions made', description: '@-mentioned others the most' },
+  most_quoted: { title: 'Most Replied To', suffix: 'replies', description: 'Other people quote-replied to their messages the most' },
+  conversation_starter: { title: 'Icebreaker', suffix: 'conversations started', description: 'Most often sent the first message after 4+ hours of silence' },
+  most_media_sent: { title: 'Paparazzi', suffix: 'messages with attachments', description: 'Sent the most photos, videos and files' },
+  most_voice_notes: { title: 'Podcaster', suffix: 'voice notes', description: 'Sent the most voice notes' },
+  most_gifs: { title: 'GIF Lord', suffix: 'GIFs', description: 'Sent the most GIFs' },
+  most_stickers: { title: 'Sticker Fiend', suffix: 'stickers', description: 'Sent the most stickers' },
+  most_edits: { title: 'Second Thoughts', suffix: 'edited messages', description: 'Edited the most messages after sending' },
+  most_night_owl: { title: 'Night Owl', suffix: '% of messages between midnight and 5am', description: 'Highest share of messages sent between midnight and 5am' },
+  most_early_bird: { title: 'Early Bird', suffix: '% of messages between 5am and 9am', description: 'Highest share of messages sent between 5am and 9am' },
+  longest_avg_message: { title: 'Novelist', suffix: 'characters per message', description: 'Longest average message' },
+  hottest_newbie: { title: 'Hottest Newbie', suffix: 'messages per day', description: 'Most active person whose first message came during this period' },
+  lurker: { title: 'Lurker', suffix: 'reactions per message sent', description: 'Reacts a lot, says little' },
+  most_unique_emojis: { title: 'Emoji Connoisseur', suffix: 'different reaction emojis', description: 'Used the widest variety of reaction emojis' },
+  quiet_guy: { title: 'The Quiet One', suffix: 'messages', description: 'Sent the fewest messages (but at least one)' },
+  emotion_freak: { title: 'Stone Face', suffix: 'reactions given', description: 'Gave the fewest reactions among active members' },
+};
+
+interface AuthorStats {
+  id: string;
+  n: number;
+  withAttachments: number;
+  voice: number;
+  gifs: number;
+  stickers: number;
+  edits: number;
+  textN: number;
+  avgLen: number | null;
+  night: number;
+  early: number;
+}
+
+function authorStats(db: Database, f: Filters): AuthorStats[] {
+  const s = messageScope(f);
+  return all<AuthorStats>(
+    db,
+    `SELECT m.author_id AS id, COUNT(*) AS n,
+            SUM(m.attachment_count > 0) AS withAttachments,
+            SUM(m.voice_count) AS voice,
+            SUM(m.gif_count) AS gifs,
+            SUM(m.kind = 'sticker') AS stickers,
+            SUM(m.edited) AS edits,
+            SUM(m.body_length > 0) AS textN,
+            AVG(CASE WHEN m.body_length > 0 THEN m.body_length END) AS avgLen,
+            SUM(local_hour(m.sent_at, ?) < 5) AS night,
+            SUM(local_hour(m.sent_at, ?) BETWEEN 5 AND 8) AS early
+     FROM message m WHERE ${s.sql}
+     GROUP BY m.author_id`,
+    [f.timeZone, f.timeZone, ...s.params],
+  );
+}
+
+function computeAwards(
+  db: Database,
+  f: Filters,
+  stats: AuthorStats[],
+  reactions: ReactionRow[],
+  names: Record<string, string>,
+  customAwards: CustomAwardDef[],
+): Record<string, Award> {
+  const awards: Record<string, Award> = {};
+  const totalMessages = stats.reduce((a, s) => a + s.n, 0);
+  // Ratio awards need enough messages to be meaningful; scale the bar down for small datasets.
+  const minMsgs = Math.min(50, Math.max(5, Math.floor(totalMessages * 0.01)));
+  const msgsBy = new Map(stats.map((s) => [s.id, s.n]));
+
+  const set = (key: string, entries: [string, number][], pickLowest = false, def?: AwardDef) => {
+    const ranked = entries
+      .filter(([, v]) => Number.isFinite(v) && (pickLowest || v > 0))
+      .sort((a, b) => (pickLowest ? a[1] - b[1] : b[1] - a[1]) || (names[a[0]] ?? '').localeCompare(names[b[0]] ?? ''));
+    if (!ranked.length) return;
+    const [winnerId, count] = ranked[0];
+    const d = def ?? AWARD_DEFS[key];
+    awards[key] = { winner: names[winnerId] ?? 'Unknown', winnerId, count, title: d.title, suffix: d.suffix, description: d.description };
+  };
+  const from = (pick: (s: AuthorStats) => number, eligible: (s: AuthorStats) => boolean = () => true) =>
+    stats.filter(eligible).map((s) => [s.id, pick(s)] as [string, number]);
+
+  const given = new Map<string, number>();
+  const receivedBy = new Map<string, number>();
+  const uniqueEmoji = new Map<string, Set<string>>();
+  for (const r of reactions) {
+    given.set(r.reactor, (given.get(r.reactor) ?? 0) + 1);
+    if (r.author !== r.reactor) receivedBy.set(r.author, (receivedBy.get(r.author) ?? 0) + 1);
+    let u = uniqueEmoji.get(r.reactor);
+    if (!u) uniqueEmoji.set(r.reactor, (u = new Set()));
+    u.add(emojiKey(r.emoji));
+  }
+
+  set('most_messages_sent', from((s) => s.n));
+  set('most_reactions_given', [...given.entries()]);
+  set('most_reactions_received', [...receivedBy.entries()]);
+
+  const s = messageScope(f);
+  const counts = (sql: string, params: SqlValue[]) =>
+    all<{ id: string; n: number }>(db, sql, params).map((r) => [r.id, r.n] as [string, number]);
+  set(
+    'most_mentioned',
+    counts(`SELECT mn.person_id AS id, COUNT(*) AS n FROM mention mn JOIN message m ON m.id = mn.message_id WHERE ${s.sql} GROUP BY mn.person_id`, s.params),
+  );
+  set(
+    'most_mentions_made',
+    counts(`SELECT m.author_id AS id, COUNT(*) AS n FROM mention mn JOIN message m ON m.id = mn.message_id WHERE ${s.sql} GROUP BY m.author_id`, s.params),
+  );
+  set(
+    'most_quoted',
+    counts(
+      `SELECT m.quote_author_id AS id, COUNT(*) AS n FROM message m
+       WHERE ${s.sql} AND m.quote_author_id IS NOT NULL AND m.quote_author_id != m.author_id GROUP BY m.quote_author_id`,
+      s.params,
+    ),
+  );
+  set(
+    'conversation_starter',
+    counts(
+      `SELECT id, COUNT(*) AS n FROM (
+         SELECT m.author_id AS id, m.sent_at - LAG(m.sent_at) OVER (PARTITION BY m.conversation_id ORDER BY m.sent_at) AS gap
+         FROM message m WHERE ${s.sql}
+       ) WHERE gap >= 4 * 3600 * 1000 GROUP BY id`,
+      s.params,
+    ),
+  );
+  set('most_media_sent', from((x) => x.withAttachments));
+  set('most_voice_notes', from((x) => x.voice));
+  set('most_gifs', from((x) => x.gifs));
+  set('most_stickers', from((x) => x.stickers));
+  set('most_edits', from((x) => x.edits));
+  set('most_night_owl', from((x) => round((x.night * 100) / x.n, 1), (x) => x.n >= minMsgs));
+  set('most_early_bird', from((x) => round((x.early * 100) / x.n, 1), (x) => x.n >= minMsgs));
+  set('longest_avg_message', from((x) => Math.round(x.avgLen ?? 0), (x) => x.textN >= Math.min(10, minMsgs)));
+
+  // Hottest newbie: first-ever message in these conversations falls inside the range, and comes well
+  // after the start of the available history (otherwise everyone looks "new" in a partial export).
+  if (f.startMs != null) {
+    const scopeAll = messageScope(f, 'm', { ignoreDates: true });
+    const firsts = all<{ id: string; first: number }>(
+      db,
+      `SELECT m.author_id AS id, MIN(m.sent_at) AS first FROM message m WHERE ${scopeAll.sql} GROUP BY m.author_id`,
+      scopeAll.params,
+    );
+    const historyStart = Math.min(...firsts.map((r) => r.first));
+    const graceMs = 30 * 86_400_000;
+    const lastInRange = all<{ id: string; last: number }>(
+      db,
+      `SELECT m.author_id AS id, MAX(m.sent_at) AS last FROM message m WHERE ${s.sql} GROUP BY m.author_id`,
+      s.params,
+    );
+    const lastBy = new Map(lastInRange.map((r) => [r.id, r.last]));
+    const newbies = firsts
+      .filter((r) => r.first >= f.startMs! && r.first >= historyStart + graceMs && msgsBy.has(r.id))
+      .map((r) => {
+        const days = Math.max(1, ((lastBy.get(r.id) ?? r.first) - r.first) / 86_400_000);
+        return [r.id, round((msgsBy.get(r.id) ?? 0) / days)] as [string, number];
+      });
+    set('hottest_newbie', newbies);
+  }
+
+  set(
+    'lurker',
+    [...given.entries()].filter(([, g]) => g >= 5).map(([id, g]) => [id, round(g / ((msgsBy.get(id) ?? 0) + 1))] as [string, number]),
+  );
+  set('most_unique_emojis', [...uniqueEmoji.entries()].map(([id, u]) => [id, u.size] as [string, number]));
+  set('quiet_guy', from((x) => x.n), true);
+  set(
+    'emotion_freak',
+    stats.filter((x) => x.n >= minMsgs).map((x) => [x.id, given.get(x.id) ?? 0] as [string, number]),
+    true,
+  );
+
+  // Custom awards (configurable in-jokes; nothing group-specific is hardcoded in the engine).
+  for (const def of customAwards) {
+    const d: AwardDef = { title: def.title, suffix: def.suffix ?? '', description: def.description ?? '' };
+    if (def.type === 'keyword') {
+      const kws = def.keywords.map((k) => k.trim()).filter(Boolean);
+      if (!kws.length) continue;
+      const likes = kws.map(() => `m.body LIKE ? ESCAPE '\\'`).join(' OR ');
+      const kwParams = kws.map((k) => `%${k.replace(/[\\%_]/g, (c) => '\\' + c)}%`);
+      set(
+        `custom:${def.id}`,
+        counts(`SELECT m.author_id AS id, COUNT(*) AS n FROM message m WHERE ${s.sql} AND (${likes}) GROUP BY m.author_id`, [...s.params, ...kwParams]),
+        false,
+        d,
+      );
+    } else {
+      const keys = new Set(def.emojis.map(emojiKey));
+      const c = new Map<string, number>();
+      for (const r of reactions) {
+        if (!keys.has(emojiKey(r.emoji))) continue;
+        const who = def.type === 'reaction_given' ? r.reactor : r.author;
+        if (def.type === 'reaction_received' && r.author === r.reactor) continue;
+        c.set(who, (c.get(who) ?? 0) + 1);
+      }
+      set(`custom:${def.id}`, [...c.entries()], false, d);
+    }
+  }
+  return awards;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Main analytics
+
+export function computeAnalytics(db: Database, f: Filters, opts: { customAwards?: CustomAwardDef[] } = {}): AnalyticsData {
+  const names = personNames(db);
+  const s = messageScope(f);
+
+  const conversations = listConversations(db, f);
+  const active = conversations.filter((c) => (c.messageCount ?? 0) > 0);
+
+  const span = one<{ n: number; first: number | null; last: number | null }>(
+    db,
+    `SELECT COUNT(*) AS n, MIN(m.sent_at) AS first, MAX(m.sent_at) AS last FROM message m WHERE ${s.sql}`,
+    s.params,
+  )!;
+
+  const byDay: Record<string, number> = {};
+  for (const r of all<{ d: string; n: number }>(
+    db,
+    `SELECT local_day(m.sent_at, ?) AS d, COUNT(*) AS n FROM message m WHERE ${s.sql} GROUP BY d ORDER BY d`,
+    [f.timeZone, ...s.params],
+  )) {
+    byDay[r.d] = r.n;
+  }
+  const byHour: Record<string, number> = {};
+  for (const r of all<{ h: number; n: number }>(
+    db,
+    `SELECT local_hour(m.sent_at, ?) AS h, COUNT(*) AS n FROM message m WHERE ${s.sql} GROUP BY h ORDER BY h`,
+    [f.timeZone, ...s.params],
+  )) {
+    byHour[String(r.h).padStart(2, '0')] = r.n;
+  }
+
+  const memberIds = active.map((c) => c.id);
+  const totalMembers = memberIds.length
+    ? Number(
+        one<{ n: number }>(
+          db,
+          `SELECT COUNT(DISTINCT person_id) AS n FROM conversation_member WHERE conversation_id IN ${placeholders(memberIds.length)}`,
+          memberIds,
+        )?.n ?? 0,
+      )
+    : 0;
+
+  const stats = authorStats(db, f);
+  const msgsBy = new Map(stats.map((x) => [x.id, x.n]));
+  const reactions = loadReactions(db, f);
+
+  const emojiCounts = new Map<string, number>();
+  const byAuthor = new Map<string, Map<string, number>>();
+  const givenBy = new Map<string, number>();
+  for (const r of reactions) {
+    emojiCounts.set(r.emoji, (emojiCounts.get(r.emoji) ?? 0) + 1);
+    let m = byAuthor.get(r.reactor);
+    if (!m) byAuthor.set(r.reactor, (m = new Map()));
+    m.set(r.emoji, (m.get(r.emoji) ?? 0) + 1);
+    givenBy.set(r.reactor, (givenBy.get(r.reactor) ?? 0) + 1);
+  }
+  const toList = (m: Map<string, number>) => [...m.entries()].map(([emoji, count]) => ({ emoji, count }));
+  const topEmojisByAuthor: Record<string, { emoji: string; count: number }[]> = {};
+  for (const [id, m] of byAuthor) topEmojisByAuthor[names[id] ?? 'Unknown'] = mergeEmojiCounts(toList(m)).slice(0, 3);
+
+  const userNamesById: Record<string, string> = {};
+  for (const id of new Set([...msgsBy.keys(), ...givenBy.keys()])) userNamesById[id] = names[id] ?? 'Unknown';
+
+  const top = (m: Map<string, number>) =>
+    [...m.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 10)
+      .map(([id, count]) => ({ name: names[id] ?? 'Unknown', count }));
+
+  return {
+    meta: { timeZone: f.timeZone, startMs: f.startMs, endMs: f.endMs, hourBuckets: 'local', generatedAt: Date.now() },
+    all_conversations: conversations,
+    message_counts: { by_day: byDay, by_hour: byHour },
+    top_conversations: active.slice(0, 5).map((c) => ({ name: c.name, count: c.messageCount ?? 0 })),
+    kpis: {
+      total_messages: span.n,
+      total_conversations: active.length,
+      avg_messages_per_day: span.n && span.first != null && span.last != null ? round(span.n / daysSpanned(span.first, span.last, f.timeZone), 1) : 0,
+      total_members: totalMembers,
+    },
+    reactions: {
+      total_reactions: reactions.length,
+      top_emojis: mergeEmojiCounts(toList(emojiCounts)).slice(0, 10),
+      top_emojis_by_author: topEmojisByAuthor,
+    },
+    awards: computeAwards(db, f, stats, reactions, names, opts.customAwards ?? []),
+    ...emotionRankings(reactions, msgsBy, names),
+    topUsersByMessageCount: top(msgsBy),
+    topUsersByReactionCount: top(givenBy),
+    userNamesById,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// People
+
+export function listUsers(db: Database, f: Filters): User[] {
+  const s = messageScope(f);
+  const r = reactionScope(f);
+  return all<{ id: string; name: string; isSelf: number }>(
+    db,
+    `SELECT p.id, p.display_name AS name, p.is_self AS isSelf FROM person p
+     WHERE p.id IN (SELECT m.author_id FROM message m WHERE ${s.sql})
+        OR p.id IN (SELECT r.reactor_id FROM reaction r JOIN message m ON m.id = r.message_id WHERE ${r.sql})
+     ORDER BY p.display_name COLLATE NOCASE`,
+    [...s.params, ...r.params],
+  ).map((u) => ({ id: u.id, name: u.name, isSelf: !!u.isSelf }));
+}
+
+export function computeIndividualStats(db: Database, userId: string, f: Filters): IndividualStatsData {
+  const names = personNames(db);
+  const name = (id: string) => names[id] ?? 'Unknown';
+  const s = messageScope(f);
+  const r = reactionScope(f);
+
+  const totalMessagesSent = Number(
+    one<{ n: number }>(db, `SELECT COUNT(*) AS n FROM message m WHERE ${s.sql} AND m.author_id = ?`, [...s.params, userId])?.n ?? 0,
+  );
+  const dow = all<{ d: number; n: number }>(
+    db,
+    `SELECT local_dow(m.sent_at, ?) AS d, COUNT(*) AS n FROM message m WHERE ${s.sql} AND m.author_id = ? GROUP BY d ORDER BY n DESC, d LIMIT 1`,
+    [f.timeZone, ...s.params, userId],
+  )[0];
+
+  const given = all<{ target: string; emoji: string }>(
+    db,
+    `SELECT m.author_id AS target, r.emoji FROM reaction r JOIN message m ON m.id = r.message_id
+     WHERE ${r.sql} AND r.reactor_id = ?`,
+    [...r.params, userId],
+  );
+  const received = all<{ reactor: string; emoji: string }>(
+    db,
+    `SELECT r.reactor_id AS reactor, r.emoji FROM reaction r JOIN message m ON m.id = r.message_id
+     WHERE ${r.sql} AND m.author_id = ? AND r.reactor_id != ?`,
+    [...r.params, userId, userId],
+  );
+
+  const topPartner = (rows: { who: string; emoji: string }[]) => {
+    const by = new Map<string, Map<string, number>>();
+    for (const x of rows) {
+      let m = by.get(x.who);
+      if (!m) by.set(x.who, (m = new Map()));
+      m.set(x.emoji, (m.get(x.emoji) ?? 0) + 1);
+    }
+    let best: { name: string; count: number; emoji: string } | null = null;
+    for (const [who, m] of by) {
+      const count = [...m.values()].reduce((a, b) => a + b, 0);
+      if (!best || count > best.count) {
+        best = { name: name(who), count, emoji: mergeEmojiCounts([...m.entries()].map(([emoji, c]) => ({ emoji, count: c })))[0].emoji };
+      }
+    }
+    return best;
+  };
+
+  const popular = one<{ id: string; body: string | null; n: number }>(
+    db,
+    `SELECT m.id, m.body, COUNT(r.reactor_id) AS n FROM message m JOIN reaction r ON r.message_id = m.id
+     WHERE ${s.sql} AND m.author_id = ? AND m.body IS NOT NULL AND r.reactor_id != m.author_id
+     GROUP BY m.id ORDER BY n DESC, m.sent_at LIMIT 1`,
+    [...s.params, userId],
+  );
+  let mostPopularMessage: IndividualStatsData['mostPopularMessage'] = null;
+  if (popular) {
+    const rs = all<{ emoji: string; reactor: string }>(
+      db,
+      `SELECT emoji, reactor_id AS reactor FROM reaction WHERE message_id = ? ORDER BY reacted_at`,
+      [popular.id],
+    );
+    mostPopularMessage = {
+      text: popular.body,
+      reactionCount: popular.n,
+      reactions: rs.map((x) => ({ emoji: x.emoji, sender: name(x.reactor) })),
+    };
+  }
+
+  return {
+    totalMessagesSent,
+    mostPopularDay: dow ? DAY_NAMES[dow.d] : 'N/A',
+    totalReactionsSent: given.length,
+    reactedToMost: topPartner(given.map((g) => ({ who: g.target, emoji: g.emoji }))),
+    receivedMostReactionsFrom: topPartner(received.map((g) => ({ who: g.reactor, emoji: g.emoji }))),
+    mostPopularMessage,
+    uniqueReactions: mergeEmojiCounts(given.map((g) => ({ emoji: g.emoji, count: 1 }))).map((e) => e.emoji),
+  };
+}
+
+export function computeDirectChatStats(db: Database, conversationId: string, f: Filters): DirectChatStats {
+  const scoped: Filters = { ...f, conversationIds: [conversationId] };
+  const names = personNames(db);
+  const s = messageScope(scoped);
+  const span = one<{ n: number; first: number | null; last: number | null }>(
+    db,
+    `SELECT COUNT(*) AS n, MIN(m.sent_at) AS first, MAX(m.sent_at) AS last FROM message m WHERE ${s.sql}`,
+    s.params,
+  )!;
+  const dow = one<{ d: number }>(
+    db,
+    `SELECT local_dow(m.sent_at, ?) AS d FROM message m WHERE ${s.sql} GROUP BY d ORDER BY COUNT(*) DESC, d LIMIT 1`,
+    [f.timeZone, ...s.params],
+  );
+  const hour = one<{ h: number }>(
+    db,
+    `SELECT local_hour(m.sent_at, ?) AS h FROM message m WHERE ${s.sql} GROUP BY h ORDER BY COUNT(*) DESC, h LIMIT 1`,
+    [f.timeZone, ...s.params],
+  );
+  const members = all<{ id: string }>(db, `SELECT person_id AS id FROM conversation_member WHERE conversation_id = ?`, [conversationId]);
+  const sent = new Map(
+    all<{ id: string; n: number }>(db, `SELECT m.author_id AS id, COUNT(*) AS n FROM message m WHERE ${s.sql} GROUP BY m.author_id`, s.params).map(
+      (x) => [x.id, x.n],
+    ),
+  );
+  const reactions = loadReactions(db, scoped);
+  const ids = [...new Set([...members.map((m) => m.id), ...sent.keys()])];
+  return {
+    totalMessages: span.n,
+    avgMessagesPerDay: span.n && span.first != null && span.last != null ? round(span.n / daysSpanned(span.first, span.last, f.timeZone), 1) : 0,
+    mostActiveDay: dow ? DAY_NAMES[dow.d] : null,
+    mostActiveHour: hour ? hour.h : null,
+    participants: ids.map((id) => {
+      const mine = reactions.filter((r) => r.reactor === id);
+      const merged = mergeEmojiCounts(mine.map((r) => ({ emoji: r.emoji, count: 1 })));
+      return {
+        id,
+        name: names[id] ?? 'Unknown',
+        messagesSent: sent.get(id) ?? 0,
+        reactionsSent: mine.length,
+        uniqueReactions: merged.map((e) => e.emoji),
+        topReaction: merged[0] ?? null,
+      };
+    }),
+  };
+}
