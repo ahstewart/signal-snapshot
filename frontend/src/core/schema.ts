@@ -72,6 +72,18 @@ CREATE TABLE IF NOT EXISTS reaction (
 ) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS reaction_reactor ON reaction (reactor_id);
 
+-- Group/profile events (from Signal's JSON export): who renamed the group, left, removed someone, etc.
+CREATE TABLE IF NOT EXISTS event (
+  id TEXT PRIMARY KEY,                      -- conversation|kind|person|at|target
+  conversation_id TEXT NOT NULL,
+  person_id TEXT NOT NULL,                  -- who did it
+  target_id TEXT,                           -- who it was done to (member added/removed)
+  kind TEXT NOT NULL,                       -- profile_change | group_rename | member_left | member_removed | member_added | timer_change
+  at INTEGER NOT NULL,
+  sources INTEGER NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS event_conversation_time ON event (conversation_id, at);
+
 CREATE TABLE IF NOT EXISTS mention (
   message_id TEXT NOT NULL,
   person_id TEXT NOT NULL,

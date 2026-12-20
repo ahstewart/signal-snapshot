@@ -151,6 +151,13 @@ export function mergeConversations(db: Database, fromId: string, intoId: string)
     );
     db.run(`DELETE FROM reaction WHERE substr(message_id, 1, ?) = ?`, [prefix.length, prefix]);
     db.run(`DELETE FROM mention WHERE substr(message_id, 1, ?) = ?`, [prefix.length, prefix]);
+    db.run(
+      `INSERT INTO event (id, conversation_id, person_id, target_id, kind, at, sources)
+       SELECT ? || substr(id, ?), ?, person_id, target_id, kind, at, sources FROM event WHERE conversation_id = ?
+       ON CONFLICT(id) DO UPDATE SET sources = event.sources | excluded.sources`,
+      [intoId, fromId.length + 1, intoId, fromId],
+    );
+    db.run(`DELETE FROM event WHERE conversation_id = ?`, [fromId]);
     db.run(`DELETE FROM message WHERE conversation_id = ?`, [fromId]);
     db.run(
       `INSERT OR IGNORE INTO conversation_member (conversation_id, person_id) SELECT ?, person_id FROM conversation_member WHERE conversation_id = ?`,

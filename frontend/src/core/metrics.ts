@@ -263,6 +263,22 @@ export const AWARD_DEFS: Record<string, AwardDef> = {
   evidence_destroyer: { title: 'Evidence Destroyer', suffix: 'messages deleted', description: 'Deleted the most messages after sending them' },
   link_dumper: { title: 'Link Dumper', suffix: 'links shared', description: 'Shared the most links' },
   on_the_clock: { title: 'On the Clock', suffix: '% of messages during work hours', description: 'Highest share of messages sent 9 to 5 on weekdays' },
+  identity_crisis: { title: 'Identity Crisis', suffix: 'profile name changes', description: 'Changed their Signal profile name the most' },
+  rebrander: { title: 'The Rebrander', suffix: 'group renames', description: 'Renamed the group the most' },
+  rage_quitter: { title: 'Rage Quitter', suffix: 'times left the group', description: 'Left the group the most times' },
+  bouncer: { title: 'The Bouncer', suffix: 'people removed', description: 'Removed the most people from the group' },
+  recruiter: { title: 'The Recruiter', suffix: 'people added', description: 'Added the most people to the group' },
+  timelord: { title: 'Timelord', suffix: 'disappearing-timer changes', description: 'Changed the disappearing messages timer the most' },
+  main_character: { title: 'Main Character', suffix: 'reactions on one message', description: 'Wrote the single most-reacted-to message' },
+  essayist: { title: 'The Essayist', suffix: 'characters in one message', description: 'Sent the longest single message' },
+  reply_guy: { title: 'Reply Guy', suffix: 'quote-replies sent', description: "Quote-replied to other people's messages the most" },
+  necromancer: { title: 'Necromancer', suffix: 'replies to week-old messages', description: 'Brought old messages back from the dead with a quote-reply' },
+  hieroglyphics: { title: 'Hieroglyphics', suffix: 'emojis typed', description: 'Typed the most emojis in their messages' },
+  longest_laugh: { title: 'Longest Laugh', suffix: 'letters in one laugh', description: 'Typed the longest "hahahaha"' },
+  typo_patrol: { title: 'Typo Patrol', suffix: '*corrections', description: 'Sent the most "*fixed" follow-ups to their own typos' },
+  weekend_warrior: { title: 'Weekend Warrior', suffix: '% of messages on weekends', description: 'Highest share of messages sent on Saturdays and Sundays' },
+  mutual_admiration: { title: 'Mutual Admiration Society', suffix: 'reactions to each other', description: 'The two people who react to each other the most, both ways' },
+  biggest_fan: { title: 'Biggest Fan', suffix: 'reactions', description: "The most reactions from one person to another person's messages" },
   never_misses: { title: 'Never Misses', suffix: '% of their messages got a reaction', description: 'Highest share of messages that got at least one reaction from someone else' },
   most_gifs: { title: 'GIF Lord', suffix: 'GIFs', description: 'Sent the most GIFs' },
   most_stickers: { title: 'Sticker Fiend', suffix: 'stickers', description: 'Sent the most stickers' },
@@ -402,6 +418,116 @@ function timedAward(
 
 const LAUGH_RE = /\b(?:a?(?:ha){2,}h?|(?:he){2,}|lo+l+|lmf?a+o+|rofl)\b|😂|🤣|💀/giu;
 const LINK_RE = /https?:\/\/|\bwww\./i;
+const EMOJI_RE = /\p{Extended_Pictographic}/gu;
+const LONG_LAUGH_RE = /\b[ah]*(?:ha){3,}[ah]*\b/gi;
+/** "*their" or "their*": a follow-up fixing a typo. */
+const TYPO_RE = /^\*[^\s*]{2,30}$|^[^\s*]{2,30}\*$/u;
+
+/** Who/when events from the JSON export, scoped like messages (by conversation and time). */
+function eventAwards(db: Database, f: Filters, set: (key: string, entries: [string, number][]) => void) {
+  const parts = ['1=1'];
+  const params: SqlValue[] = [];
+  if (f.conversationIds?.length) {
+    parts.push(`e.conversation_id IN ${placeholders(f.conversationIds.length)}`);
+    params.push(...f.conversationIds);
+  }
+  if (f.startMs != null) {
+    parts.push('e.at >= ?');
+    params.push(f.startMs);
+  }
+  if (f.endMs != null) {
+    parts.push('e.at <= ?');
+    params.push(f.endMs);
+  }
+  const rows = all<{ kind: string; id: string; n: number }>(
+    db,
+    `SELECT e.kind, e.person_id AS id, COUNT(*) AS n FROM event e WHERE ${parts.join(' AND ')} GROUP BY e.kind, e.person_id`,
+    params,
+  );
+  const byKind = (kind: string) => rows.filter((r) => r.kind === kind).map((r) => [r.id, r.n] as [string, number]);
+  set('identity_crisis', byKind('profile_change'));
+  set('rebrander', byKind('group_rename'));
+  set('rage_quitter', byKind('member_left'));
+  set('bouncer', byKind('member_removed'));
+  set('recruiter', byKind('member_added'));
+  set('timelord', byKind('timer_change'));
+}
+
+/** Pair awards from reactions to other people's messages. */
+function pairAwards(reactions: ReactionRow[], names: Record<string, string>, awards: Record<string, Award>) {
+  const fromTo = new Map<string, number>();
+  for (const r of reactions) {
+    if (r.reactor === r.author) continue;
+    const k = `${r.reactor}\u0000${r.author}`;
+    fromTo.set(k, (fromTo.get(k) ?? 0) + 1);
+  }
+  const name = (id: string) => names[id] ?? 'Unknown';
+  const fans = [...fromTo.entries()]
+    .map(([k, n]) => [...k.split('\u0000'), n] as [string, string, number])
+    .sort((a, b) => b[2] - a[2] || name(a[0]).localeCompare(name(b[0])));
+  if (fans.length) {
+    const [fan, idol, n] = fans[0];
+    const d = AWARD_DEFS.biggest_fan;
+    awards.biggest_fan = { winner: name(fan), winnerId: fan, coWinnerId: idol, count: n, title: d.title, suffix: `reactions to ${name(idol)}'s messages`, description: d.description };
+  }
+  // Mutual: ranked by the smaller direction, so it takes two to win.
+  let best: { a: string; b: string; min: number; total: number } | null = null;
+  for (const [k, ab] of fromTo) {
+    const [a, b] = k.split('\u0000');
+    if (a > b) continue;
+    const ba = fromTo.get(`${b}\u0000${a}`) ?? 0;
+    const min = Math.min(ab, ba);
+    if (min > 0 && (!best || min > best.min || (min === best.min && ab + ba > best.total))) best = { a, b, min, total: ab + ba };
+  }
+  if (best) {
+    const d = AWARD_DEFS.mutual_admiration;
+    const [a, b] = [best.a, best.b].sort((x, y) => name(x).localeCompare(name(y)));
+    awards.mutual_admiration = { winner: `${name(a)} & ${name(b)}`, winnerId: a, coWinnerId: b, count: best.total, title: d.title, suffix: d.suffix, description: d.description };
+  }
+}
+
+/** Single-message records and quote-reply habits. */
+function messageRecordAwards(db: Database, f: Filters, minMsgs: number, set: (key: string, entries: [string, number][]) => void) {
+  const s = messageScope(f);
+  const pairs = (sql: string, params: SqlValue[]) => all<{ id: string; n: number }>(db, sql, params).map((r) => [r.id, r.n] as [string, number]);
+  set(
+    'main_character',
+    pairs(
+      `SELECT id, MAX(n) AS n FROM (
+         SELECT m.author_id AS id, COUNT(*) AS n FROM reaction r JOIN message m ON m.id = r.message_id
+         WHERE ${s.sql} AND r.reactor_id != m.author_id GROUP BY m.id
+       ) GROUP BY id`,
+      s.params,
+    ),
+  );
+  set('essayist', pairs(`SELECT m.author_id AS id, MAX(m.body_length) AS n FROM message m WHERE ${s.sql} AND m.kind != 'deleted' GROUP BY m.author_id`, s.params));
+  set(
+    'reply_guy',
+    pairs(
+      `SELECT m.author_id AS id, COUNT(*) AS n FROM message m
+       WHERE ${s.sql} AND m.quote_author_id IS NOT NULL AND m.quote_author_id != m.author_id GROUP BY m.author_id`,
+      s.params,
+    ),
+  );
+  set(
+    'necromancer',
+    pairs(
+      `SELECT m.author_id AS id, COUNT(*) AS n FROM message m
+       WHERE ${s.sql} AND m.quote_sent_at IS NOT NULL AND m.sent_at - m.quote_sent_at > 7 * 86400000 GROUP BY m.author_id`,
+      s.params,
+    ),
+  );
+  set(
+    'weekend_warrior',
+    all<{ id: string; n: number; wk: number }>(
+      db,
+      `SELECT m.author_id AS id, COUNT(*) AS n, SUM(local_dow(m.sent_at, ?) IN (0, 6)) AS wk FROM message m WHERE ${s.sql} GROUP BY m.author_id`,
+      [f.timeZone, ...s.params],
+    )
+      .filter((r) => r.n >= minMsgs)
+      .map((r) => [r.id, round((r.wk * 100) / r.n, 1)] as [string, number]),
+  );
+}
 
 /** Habits: presence, reaction style, and how people write. Text is scanned here; only counts leave. */
 function habitAwards(
@@ -490,6 +616,9 @@ function habitAwards(
   const caps = new Map<string, number>();
   const laughs = new Map<string, number>();
   const links = new Map<string, number>();
+  const emojis = new Map<string, number>();
+  const longestLaugh = new Map<string, number>();
+  const typos = new Map<string, number>();
   const bump = (m: Map<string, number>, k: string, by = 1) => m.set(k, (m.get(k) ?? 0) + by);
   const stmt = db.prepare(`SELECT m.author_id, m.body FROM message m WHERE ${s.sql} AND m.kind != 'deleted' AND m.body IS NOT NULL AND m.body != ''`);
   try {
@@ -502,6 +631,10 @@ function habitAwards(
       const l = body.match(LAUGH_RE)?.length ?? 0;
       if (l) bump(laughs, id, l);
       if (LINK_RE.test(body)) bump(links, id);
+      const e = body.match(EMOJI_RE)?.length ?? 0;
+      if (e) bump(emojis, id, e);
+      for (const m of body.match(LONG_LAUGH_RE) ?? []) longestLaugh.set(id, Math.max(longestLaugh.get(id) ?? 0, m.length));
+      if (TYPO_RE.test(body.trim())) bump(typos, id);
     }
   } finally {
     stmt.free();
@@ -510,6 +643,9 @@ function habitAwards(
   set('caps_lock', [...caps.entries()]);
   set('laugh_track', [...laughs.entries()]);
   set('link_dumper', [...links.entries()]);
+  set('hieroglyphics', [...emojis.entries()]);
+  set('longest_laugh', [...longestLaugh.entries()].filter(([, n]) => n >= 8));
+  set('typo_patrol', [...typos.entries()]);
   set(
     'evidence_destroyer',
     all<{ id: string; n: number }>(db, `SELECT m.author_id AS id, COUNT(*) AS n FROM message m WHERE ${s.sql} AND m.kind = 'deleted' GROUP BY m.author_id`, s.params).map(
@@ -611,6 +747,9 @@ function computeAwards(
   set('pollster', from((x) => x.polls));
   conversationFlowAwards(db, f, minMsgs, set);
   habitAwards(db, f, stats, reactions, minMsgs, names, set);
+  eventAwards(db, f, set);
+  pairAwards(reactions, names, awards);
+  messageRecordAwards(db, f, minMsgs, set);
   set(
     'never_misses',
     all<{ id: string; n: number; hit: number }>(

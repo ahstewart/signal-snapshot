@@ -52,7 +52,9 @@ Debug flags (env, read at build time): `VITE_DEBUG_DB`, `VITE_DEBUG_AWARDS`.
 - **Stack:** React 18 + TypeScript, MUI 5, Recharts, sql.js (WASM SQLite), Comlink, HashRouter, Vite.
 - **`src/core/`**: the analytics engine. Pure TS, so it runs in the worker and in Vitest.
   - `schema.ts`: the **canonical schema** (person, conversation, conversation_member, message, reaction,
-    mention, source). Every importer writes into it, and every metric reads only from it.
+    mention, event, source). Every importer writes into it, and every metric reads only from it.
+    - `event` holds group/profile events (rename, leave, remove, add, timer, profile change) as who/when
+      only, never the new names or values. Only the JSON importer fills it so far.
     - `person.id` = ACI.
     - `conversation.id` = `group:<groupId>` | `direct:<ACI>`.
     - `message.id` = `<conversation>|<author>|<sent_at>`, so the same message from two sources merges.

@@ -36,6 +36,8 @@ export interface Award {
   /** Display name of the winner (legacy field name). */
   winner: string | null;
   winnerId?: string | null;
+  /** Pair awards: the second person (winner text then reads "A & B"). */
+  coWinnerId?: string | null;
   count: number;
   title?: string;
   suffix?: string;

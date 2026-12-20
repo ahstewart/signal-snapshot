@@ -11,7 +11,7 @@ const PersonView: React.FC<{ bundle: SnapshotBundle; personId: string }> = ({ bu
   if (!person) return null;
   const stats = bundle.individual[personId];
   const blurb = bundle.blurbs[personId];
-  const awards = Object.entries(bundle.analytics.awards).filter(([, a]) => a.winnerId === personId);
+  const awards = Object.entries(bundle.analytics.awards).filter(([, a]) => a.winnerId === personId || a.coWinnerId === personId);
   const total = bundle.analytics.kpis.total_messages || 1;
   const rank = idx + 1;
   const topGiven = bundle.cube.topEmojiGiven[personId] ?? [];

@@ -89,7 +89,7 @@ export class Engine {
 
   /** Remove every imported source and start empty. */
   reset() {
-    this.db.exec('DELETE FROM reaction; DELETE FROM mention; DELETE FROM message; DELETE FROM conversation_member; DELETE FROM conversation; DELETE FROM person; DELETE FROM source;');
+    this.db.exec('DELETE FROM reaction; DELETE FROM mention; DELETE FROM event; DELETE FROM message; DELETE FROM conversation_member; DELETE FROM conversation; DELETE FROM person; DELETE FROM source;');
   }
 
   /** Earliest/latest message time across all data (for date pickers). */

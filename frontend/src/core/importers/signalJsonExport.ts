@@ -154,6 +154,10 @@ export async function importSignalJsonExport(
      WHERE excluded.reacted_at > reaction.reacted_at`,
   );
   const insMention = target.prepare(`INSERT OR IGNORE INTO mention (message_id, person_id) VALUES (?, ?)`);
+  const insEvent = target.prepare(
+    `INSERT INTO event (id, conversation_id, person_id, target_id, kind, at, sources) VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(id) DO UPDATE SET sources = event.sources | excluded.sources`,
+  );
 
   const seenPeople = new Set<string>();
   const ensurePerson = (id: string, name?: string) => {
@@ -235,6 +239,27 @@ export async function importSignalJsonExport(
   let maxSentAt: number | null = null;
   let lineNo = 0;
 
+  const addEvent = (convoId: string, kind: string, person: string | null, at: number, targetPerson: string | null = null) => {
+    if (!person) return;
+    ensurePerson(person);
+    if (targetPerson) ensurePerson(targetPerson);
+    insEvent.run([`${convoId}|${kind}|${person}|${at}|${targetPerson ?? ''}`, convoId, person, targetPerson, kind, at, sourceBit]);
+  };
+  /** Group and profile events. Only who/when is kept: never new names, descriptions or timer values. */
+  const handleUpdate = (convoId: string, author: string, at: number, upd: Frame) => {
+    if (upd.profileChange) addEvent(convoId, 'profile_change', author, at);
+    if (!convoId.startsWith('group:')) return;
+    for (const u of (upd.groupChange?.updates ?? []) as Frame[]) {
+      if (u.groupNameUpdate) addEvent(convoId, 'group_rename', b64ToUuid(u.groupNameUpdate.updaterAci), at);
+      if (u.groupMemberLeftUpdate) addEvent(convoId, 'member_left', b64ToUuid(u.groupMemberLeftUpdate.aci), at);
+      if (u.groupMemberRemovedUpdate)
+        addEvent(convoId, 'member_removed', b64ToUuid(u.groupMemberRemovedUpdate.removerAci), at, b64ToUuid(u.groupMemberRemovedUpdate.removedAci));
+      if (u.groupMemberAddedUpdate)
+        addEvent(convoId, 'member_added', b64ToUuid(u.groupMemberAddedUpdate.updaterAci), at, b64ToUuid(u.groupMemberAddedUpdate.newMemberAci));
+      if (u.groupExpirationTimerUpdate) addEvent(convoId, 'timer_change', b64ToUuid(u.groupExpirationTimerUpdate.updaterAci), at);
+    }
+  };
+
   const handleChatItem = (item: Frame) => {
     resolveSelf();
     const convoId = convoOf(item.chatId);
@@ -249,7 +274,11 @@ export async function importSignalJsonExport(
     const deleted = item.remoteDeletedMessage ?? item.adminDeletedMessage;
     const contactMsg = item.contactMessage;
     const viewOnce = item.viewOnceMessage;
-    if (!std && !sticker && !poll && !deleted && !contactMsg && !viewOnce) return; // update events etc.
+    if (item.updateMessage) {
+      handleUpdate(convoId, author, sentAt, item.updateMessage);
+      return;
+    }
+    if (!std && !sticker && !poll && !deleted && !contactMsg && !viewOnce) return; // other events
 
     let body: string | null = null;
     let attachmentCount = 0;
@@ -398,6 +427,7 @@ export async function importSignalJsonExport(
     insMsg.free();
     insReaction.free();
     insMention.free();
+    insEvent.free();
   }
 
   return { sourceId, messages: imported, reactions, conversations: usedConvos.size, people: seenPeople.size, selfId, minSentAt, maxSentAt };

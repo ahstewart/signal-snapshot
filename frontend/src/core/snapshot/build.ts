@@ -103,6 +103,7 @@ function build(db: Database, opts: SnapshotOptions): BuiltSnapshot {
   }
   for (const award of Object.values(analytics.awards)) {
     award.winnerId = award.winnerId ? pid.get(award.winnerId) ?? null : null;
+    if (award.coWinnerId !== undefined) award.coWinnerId = award.coWinnerId ? pid.get(award.coWinnerId) ?? null : null;
   }
 
   // Individual stats (quotes only when opted in and not excluded).

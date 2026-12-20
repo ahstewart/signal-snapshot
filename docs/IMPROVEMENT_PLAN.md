@@ -379,8 +379,12 @@ It only needs a **sources table and a dedupe upsert**, so plan it into Phase 2.
       data don't count), Old Reliable, Tough Crowd, Quick Draw, One-Trick Pony, Self-Reactor,
       The Interrogator, CAPS LOCK, Laugh Track, Evidence Destroyer, Link Dumper, On the Clock.
       Builder gets Tick all / Untick all (about 40 awards now).
-- [ ] Award ideas not built: Mutual Admiration Society (pair award), longest "hahaha", top link domains
-      (opt-in), calls/pins/Rage Quitter (Desktop DB only).
+- [x] Awards batch 4 (2026-12-20): from group/profile events in the JSON export (new `event` table):
+      Identity Crisis, The Rebrander, Rage Quitter, The Bouncer, The Recruiter, Timelord. Pair awards
+      (`coWinnerId`): Mutual Admiration Society, Biggest Fan. Records and habits: Main Character,
+      The Essayist, Longest Laugh, Reply Guy, Necromancer, Hieroglyphics, Typo Patrol, Weekend Warrior.
+- [ ] Not built: events from the Desktop DB importer (group-v2-change / profile-change rows), calls and
+      pins (only 1 of each in 6 months of the owner's export), top link domains (opt-in).
 - [ ] Remaining §4.4 metrics: median reply latency, link domains, calls/pins/polls from the Desktop DB,
       year-over-year comparison.
 - [ ] PWA/offline; opt-in OPFS persistence.
