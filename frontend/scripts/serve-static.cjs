@@ -1,4 +1,4 @@
-// Minimal dependency-free static file server for e2e tests. Usage: node scripts/serve-static.js <dir> <port>
+// Minimal dependency-free static file server for e2e tests. Usage: node scripts/serve-static.cjs <dir> <port>
 const http = require('http');
 const fs = require('fs');
 const path = require('path');

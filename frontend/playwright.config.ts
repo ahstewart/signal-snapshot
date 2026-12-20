@@ -14,7 +14,7 @@ export default defineConfig({
     headless: true,
   },
   webServer: {
-    command: `node scripts/serve-static.js build ${PORT}`,
+    command: `node scripts/serve-static.cjs build ${PORT}`,
     url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: false,
   },

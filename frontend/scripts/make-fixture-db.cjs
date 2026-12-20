@@ -6,7 +6,7 @@
  * Table definitions come verbatim from schemas/signal_desktop_schema_2026.sql (Signal user_version 1910),
  * so the fixture tracks the real schema. Content is deterministic pseudo-random (seeded).
  *
- * Usage: node scripts/make-fixture-db.js [out.sqlite] [--seed N]
+ * Usage: node scripts/make-fixture-db.cjs [out.sqlite] [--seed N]
  */
 const fs = require('fs');
 const path = require('path');

@@ -1,6 +1,5 @@
 // Only log in development mode or when explicitly enabled
-const isDebug = process.env.NODE_ENV === 'development' || 
-                process.env.REACT_APP_DEBUG === 'true';
+const isDebug = import.meta.env.DEV;
 
 export const debug = {
     log: (...args: any[]) => isDebug && console.log('[DEBUG]', ...args),

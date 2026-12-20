@@ -3,12 +3,7 @@
   <head>
     <!-- Basic Meta Tags -->
     <meta charset="utf-8" />
-    <!--
-      Privacy guarantee, enforced by the browser: this page may only load code and data from its own
-      origin. connect-src 'self' means no fetch/XHR/WebSocket to any other host, so decrypted messages
-      cannot be sent anywhere even if a dependency tried. Keep this policy strict; see CLAUDE.md.
-    -->
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none'" />
+    <!-- Content-Security-Policy is injected by vite.config.ts (cspPlugin). -->
     <meta name="referrer" content="no-referrer" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#1976d2" />
@@ -18,26 +13,24 @@
     <meta name="robots" content="index, follow" />
     
     <!-- Favicon -->
-    <link rel="icon" href="%PUBLIC_URL%/favicon.ico" />
-    <link rel="apple-touch-icon" href="%PUBLIC_URL%/favicon.ico" />
+    <link rel="icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/favicon.ico" />
     
     <!-- Open Graph / Facebook -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://signalsnapshot.com/" />
     <meta property="og:title" content="Signal Snapshot - Visualize Your Signal Message History" />
     <meta property="og:description" content="Create personalized visualizations of your Signal conversations, all within in your browser." />
-    <meta property="og:image" content="%PUBLIC_URL%/favicon.ico" />
+    <meta property="og:image" content="https://www.signalsnapshot.com/social-preview.png" />
     
     <!-- Twitter -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Signal Snapshot - Visualize Your Signal Message History" />
     <meta name="twitter:description" content="Create personalized visualizations of your Signal conversations, all within in your browser." />
-    <meta name="twitter:image" content="%PUBLIC_URL%/favicon.ico" />
+    <meta name="twitter:image" content="https://www.signalsnapshot.com/social-preview.png" />
     
     <!-- Canonical URL -->
     <link rel="canonical" href="https://signalsnapshot.com/" />
-    
-    <!-- PWA Manifest -->
     
     <!-- Structured Data -->
     <script type="application/ld+json">
@@ -72,5 +65,6 @@
       </div>
     </noscript>
     <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

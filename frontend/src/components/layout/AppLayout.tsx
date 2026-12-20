@@ -31,14 +31,16 @@ import {
 } from '@mui/material';
 import { AnalyticsData, loadConversationParticipantIds, loadDatabase, loadIndividualStats, loadUsers, User, IndividualStatsData } from '../../utils/database';
 import { createDashboardHtml } from '../../utils/export';
-import DashboardIcon from '@mui/icons-material/Dashboard';
-import PersonIcon from '@mui/icons-material/Person';
-import SummarizeIcon from '@mui/icons-material/Summarize';
-import ChatIcon from '@mui/icons-material/Chat';
-import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
-import CloseIcon from '@mui/icons-material/Close';
-import GitHubIcon from '@mui/icons-material/GitHub';
-import MenuIcon from '@mui/icons-material/Menu';
+import {
+  Dashboard as DashboardIcon,
+  Person as PersonIcon,
+  Summarize as SummarizeIcon,
+  Chat as ChatIcon,
+  HelpOutline as HelpOutlineIcon,
+  Close as CloseIcon,
+  GitHub as GitHubIcon,
+  Menu as MenuIcon,
+} from '@mui/icons-material';
 
 interface AppLayoutProps {
   dbBuffer: ArrayBuffer | null;

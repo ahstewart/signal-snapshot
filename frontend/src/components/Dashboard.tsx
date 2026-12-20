@@ -29,7 +29,7 @@ import {
   Tooltip,
 } from 'recharts';
 import { Autocomplete, TextField } from '@mui/material';
-import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import { AutoAwesome as AutoAwesomeIcon } from '@mui/icons-material';
 
 import { AnalyticsData, Conversation, User, EmotionUserData } from '../utils/database';
 

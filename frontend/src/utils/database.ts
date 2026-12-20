@@ -3,11 +3,9 @@
 */
 
 import CryptoJS from 'crypto-js';
+import sqlWasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 
-const shouldDebugDb =
-    process.env.REACT_APP_DEBUG_DB === 'true' ||
-    process.env.REACT_APP_DEBUG_EXPORT === 'true' ||
-    process.env.NODE_ENV === 'development';
+const shouldDebugDb = import.meta.env.VITE_DEBUG_DB === 'true';
 
 const log = (message: string, ...args: any[]) => {
     if (shouldDebugDb) {
@@ -52,7 +50,7 @@ export async function getSqlJs(): Promise<SqlJsStatic> {
             // Support both ESM and CommonJS builds
             const initSqlJs: any = sqlJsModule.default || sqlJsModule;
             const SQL = await initSqlJs({
-                locateFile: (file: string) => `${process.env.PUBLIC_URL}/${file}`
+                locateFile: () => sqlWasmUrl
             });
             return SQL;
         } catch (err) {
@@ -553,7 +551,7 @@ export async function processDatabase(
 
         if (onProgress) onProgress(80, 'Generating awards...');
         
-        const debugAwards = process.env.REACT_APP_DEBUG_AWARDS === 'true';
+        const debugAwards = import.meta.env.VITE_DEBUG_AWARDS === 'true';
 
         const logAwardQuery = (award: string, sql: string, results: any[]) => {
             if (!debugAwards) return;
