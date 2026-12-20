@@ -7,8 +7,10 @@ import type { Database, SqlJsStatic } from 'sql.js';
 import { importSignalDesktopSqlite, type ImportResult } from './importers/signalDesktopSqlite';
 import { currentSelfId, importSignalJsonExport, type JsonImportResult } from './importers/signalJsonExport';
 import { findMergeCandidates, mergeConversations, type MergeCandidate } from './merge';
-import { computeAnalytics, computeDirectChatStats, computeIndividualStats, listConversations, listUsers, registerTimeFunctions } from './metrics';
+import { computeAnalytics, computeDirectChatStats, computeIndividualStats, listConversations, listUsers, messageScope, registerTimeFunctions } from './metrics';
 import { CANONICAL_SCHEMA } from './schema';
+import { buildSnapshot, type BuiltSnapshot, type SnapshotOptions } from './snapshot/build';
+import { tz } from './time';
 import { all, scalar } from './sql';
 import type {
   AnalyticsData,
@@ -114,6 +116,26 @@ export class Engine {
 
   directChatStats(conversationId: string, filters: Filters): DirectChatStats {
     return computeDirectChatStats(this.db, conversationId, filters);
+  }
+
+  buildSnapshot(opts: SnapshotOptions): BuiltSnapshot {
+    return buildSnapshot(this.db, opts);
+  }
+
+  /**
+   * A person's own messages in scope as plain text, for the creator to feed to an LLM of their choice
+   * outside the app (to write snapshot blurbs). Only ever returned to the UI for a local download.
+   */
+  personMessages(personId: string, filters: Filters): string {
+    const s = messageScope(filters);
+    const z = tz(filters.timeZone);
+    const rows = all<{ sent_at: number; body: string; convo: string }>(
+      this.db,
+      `SELECT m.sent_at, m.body, c.name AS convo FROM message m JOIN conversation c ON c.id = m.conversation_id
+       WHERE ${s.sql} AND m.author_id = ? AND m.body IS NOT NULL ORDER BY m.sent_at`,
+      [...s.params, personId],
+    );
+    return rows.map((r) => `[${z.day(r.sent_at)} ${String(z.hour(r.sent_at)).padStart(2, '0')}h] ${r.body.replace(/\s+/g, ' ')}`).join('\n');
   }
 
   close() {

@@ -1,0 +1,442 @@
+import React, { useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  Autocomplete,
+  Box,
+  Button,
+  Checkbox,
+  Chip,
+  Dialog,
+  Divider,
+  FormControlLabel,
+  Grid,
+  IconButton,
+  MenuItem,
+  Paper,
+  Select,
+  Stack,
+  TextField,
+  Typography,
+} from '@mui/material';
+import { Close as CloseIcon, Delete as DeleteIcon } from '@mui/icons-material';
+import type { BuiltSnapshot, SnapshotOptions } from '../core/snapshot/build';
+import { encodeSnapshotFile, encryptSnapshot, newSnapshotId } from '../core/snapshot/codec';
+import type { Award, Conversation, CustomAwardDef, Filters, User } from '../core/types';
+import { SnapshotView } from '../viewer/SnapshotViewer';
+import { getAnalyticsClient } from '../worker/client';
+import { PageHeader } from './PageHeader';
+
+interface Props {
+  conversations: Conversation[];
+  filters: Filters;
+  periodLabel: string;
+  defaultConversationIds: string[];
+}
+
+type CustomAwardDraft = { title: string; type: CustomAwardDef['type']; values: string };
+
+interface BuilderSettings {
+  version: 1;
+  title: string;
+  subtitle: string;
+  nameOverrides: Record<string, string>;
+  blurbs: Record<string, string>;
+  customAwards: CustomAwardDraft[];
+  disabledAwards: string[];
+  includePopularMessages: boolean;
+  excludedPopularMessages: string[];
+}
+
+const download = (data: BlobPart, name: string, type: string) => {
+  const url = URL.createObjectURL(new Blob([data], { type }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+};
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'snapshot';
+
+/** Builder for shareable "Wrapped" snapshots. Everything happens locally; exporting produces files. */
+const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel, defaultConversationIds }) => {
+  const [conversationIds, setConversationIds] = useState<string[]>(defaultConversationIds);
+  const [settings, setSettings] = useState<BuilderSettings>({
+    version: 1,
+    title: '',
+    subtitle: '',
+    nameOverrides: {},
+    blurbs: {},
+    customAwards: [],
+    disabledAwards: [],
+    includePopularMessages: false,
+    excludedPopularMessages: [],
+  });
+  const set = <K extends keyof BuilderSettings>(k: K, v: BuilderSettings[K]) => setSettings((s) => ({ ...s, [k]: v }));
+  const [people, setPeople] = useState<User[]>([]);
+  const [awards, setAwards] = useState<Record<string, Award>>({});
+  const [built, setBuilt] = useState<BuiltSnapshot | null>(null);
+  const [preview, setPreview] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [link, setLink] = useState<{ url: string; file: string } | null>(null);
+
+  const scope: Filters = useMemo(() => ({ ...filters, conversationIds }), [filters, conversationIds]);
+  const defaultTitle = useMemo(() => {
+    const names = conversations.filter((c) => conversationIds.includes(c.id)).map((c) => c.name);
+    return `${names[0] ?? 'Our chat'} Wrapped${periodLabel === 'All time' ? '' : ` ${periodLabel}`}`;
+  }, [conversations, conversationIds, periodLabel]);
+
+  const customAwards: CustomAwardDef[] = useMemo(
+    () =>
+      settings.customAwards
+        .filter((a) => a.title.trim() && a.values.trim())
+        .map((a, i) => {
+          const values = a.values.split(',').map((v) => v.trim()).filter(Boolean);
+          const base = { id: `${i + 1}-${slug(a.title)}`, title: a.title.trim() };
+          return a.type === 'keyword' ? { ...base, type: 'keyword', keywords: values } : { ...base, type: a.type, emojis: values };
+        }),
+    [settings.customAwards],
+  );
+
+  // People and awards in scope.
+  useEffect(() => {
+    setBuilt(null);
+    if (!conversationIds.length) {
+      setPeople([]);
+      setAwards({});
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      const client = await getAnalyticsClient();
+      const [u, a] = await Promise.all([client.users(scope), client.analytics(scope, customAwards)]);
+      if (cancelled) return;
+      setPeople(u);
+      setAwards(a.awards);
+    })().catch((e) => !cancelled && setError(String(e)));
+    return () => {
+      cancelled = true;
+    };
+  }, [scope, customAwards, conversationIds.length]);
+
+  const options = (): SnapshotOptions => ({
+    filters: scope,
+    title: settings.title.trim() || defaultTitle,
+    subtitle: settings.subtitle,
+    customAwards,
+    disabledAwards: settings.disabledAwards,
+    nameOverrides: settings.nameOverrides,
+    blurbs: settings.blurbs,
+    includePopularMessages: settings.includePopularMessages,
+    excludedPopularMessages: settings.excludedPopularMessages,
+  });
+
+  const build = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const client = await getAnalyticsClient();
+      const b = await client.buildSnapshot(options());
+      setBuilt(b);
+      return b;
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      return null;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createLink = async () => {
+    const b = await build();
+    if (!b) return;
+    const id = newSnapshotId();
+    const { bytes, key } = await encryptSnapshot(b.bundle);
+    download(bytes as BlobPart, `${id}.snap`, 'application/octet-stream');
+    setLink({ url: `${window.location.origin}${window.location.pathname}#/w/${id}/${key}`, file: `${id}.snap` });
+  };
+
+  const downloadFile = async () => {
+    const b = await build();
+    if (!b) return;
+    download((await encodeSnapshotFile(b.bundle)) as BlobPart, `${slug(b.bundle.meta.title)}.snapshot`, 'application/octet-stream');
+  };
+
+  const promptPack = async (u: User) => {
+    const client = await getAnalyticsClient();
+    const text = await client.personMessages(u.id, scope);
+    const header =
+      `Messages written by ${u.name} in ${conversations.filter((c) => conversationIds.includes(c.id)).map((c) => c.name).join(', ')} (${periodLabel}).\n` +
+      `Exported locally by Signal Snapshot for you to summarise. This file contains private messages: handle it with care.\n\n`;
+    download(header + text, `${slug(u.name)}-messages.txt`, 'text/plain');
+  };
+
+  const importSettings = async (file: File) => {
+    try {
+      const raw = JSON.parse(await file.text());
+      const blurbs = { ...(raw.blurbs ?? {}) };
+      // Convenience: {"blurbsByName": {"Ann": "..."}} maps onto people by (overridden) name.
+      for (const [name, text] of Object.entries<string>(raw.blurbsByName ?? {})) {
+        const match = people.find((p) => [p.name, settings.nameOverrides[p.id]].some((n) => n?.toLowerCase() === name.toLowerCase()));
+        if (match) blurbs[match.id] = text;
+      }
+      setSettings((s) => ({ ...s, ...raw, version: 1, blurbs }));
+    } catch {
+      setError("That settings file couldn't be read.");
+    }
+  };
+
+  const groups = conversations.filter((c) => (c.messageCount ?? 0) > 0);
+  const quotes = built
+    ? Object.entries(built.bundle.individual)
+        .map(([pid, st]) => ({ realId: built.realIdByPersonId[pid], name: built.bundle.people.find((p) => p.id === pid)?.name ?? pid, text: st.mostPopularMessage?.text }))
+        .filter((q) => q.text)
+    : [];
+
+  return (
+    <Box sx={{ p: { xs: 1, md: 3 } }}>
+      <PageHeader title="Create a Wrapped" subtitle="Build a shareable year-in-review for a group chat. Nothing leaves this device until you send the file yourself." />
+      {error && (
+        <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+          {error}
+        </Alert>
+      )}
+
+      <Paper sx={{ p: { xs: 2, md: 3 }, mb: 3 }}>
+        <Typography variant="h6" gutterBottom>
+          1. What's in it
+        </Typography>
+        <Autocomplete
+          multiple
+          options={groups.map((c) => c.id)}
+          getOptionLabel={(id) => {
+            const c = groups.find((x) => x.id === id);
+            return c ? `${c.name} (${(c.messageCount ?? 0).toLocaleString()})` : id;
+          }}
+          value={conversationIds}
+          onChange={(_e, v) => setConversationIds(v)}
+          renderTags={(value, getTagProps) => value.map((id, i) => <Chip {...getTagProps({ index: i })} key={id} label={groups.find((c) => c.id === id)?.name ?? id} />)}
+          renderInput={(params) => <TextField {...params} label="Conversations" placeholder="Pick one or more chats" />}
+        />
+        <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+          Period: <b>{periodLabel}</b> (change it with the Period picker above). Times in {filters.timeZone}.
+        </Typography>
+        <Grid container spacing={2} sx={{ mt: 1 }}>
+          <Grid item xs={12} md={6}>
+            <TextField fullWidth label="Title" placeholder={defaultTitle} value={settings.title} onChange={(e) => set('title', e.target.value)} />
+          </Grid>
+          <Grid item xs={12} md={6}>
+            <TextField fullWidth label="Subtitle (optional)" value={settings.subtitle} onChange={(e) => set('subtitle', e.target.value)} />
+          </Grid>
+        </Grid>
+      </Paper>
+
+      {conversationIds.length > 0 && (
+        <>
+          <Paper sx={{ p: { xs: 2, md: 3 }, mb: 3 }}>
+            <Typography variant="h6">2. People</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              Rename anyone (profile names are used by default) and add a blurb. To draft blurbs with an AI tool of your choice, download a
+              person's messages as a text file, a deliberate step outside this app's no-upload guarantee. Then paste the result back here.
+            </Typography>
+            <Stack spacing={2} divider={<Divider flexItem />}>
+              {people.map((u) => (
+                <Grid container spacing={2} key={u.id} alignItems="flex-start">
+                  <Grid item xs={12} md={3}>
+                    <TextField
+                      fullWidth
+                      size="small"
+                      label={u.name}
+                      placeholder={u.name}
+                      value={settings.nameOverrides[u.id] ?? ''}
+                      onChange={(e) => set('nameOverrides', { ...settings.nameOverrides, [u.id]: e.target.value })}
+                    />
+                    <Button size="small" sx={{ mt: 0.5, textTransform: 'none' }} onClick={() => promptPack(u)}>
+                      Download their messages (.txt)
+                    </Button>
+                  </Grid>
+                  <Grid item xs={12} md={9}>
+                    <TextField
+                      fullWidth
+                      multiline
+                      minRows={2}
+                      size="small"
+                      label="Blurb (optional)"
+                      value={settings.blurbs[u.id] ?? ''}
+                      onChange={(e) => set('blurbs', { ...settings.blurbs, [u.id]: e.target.value })}
+                    />
+                  </Grid>
+                </Grid>
+              ))}
+            </Stack>
+          </Paper>
+
+          <Paper sx={{ p: { xs: 2, md: 3 }, mb: 3 }}>
+            <Typography variant="h6">3. Awards</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+              Untick awards you don't want. Add your group's in-jokes as custom awards: count messages containing words, or reactions
+              given/received with certain emojis.
+            </Typography>
+            <Grid container>
+              {Object.entries(awards).map(([key, a]) => (
+                <Grid item xs={12} sm={6} md={4} key={key}>
+                  <FormControlLabel
+                    control={
+                      <Checkbox
+                        checked={!settings.disabledAwards.includes(key)}
+                        onChange={(e) =>
+                          set('disabledAwards', e.target.checked ? settings.disabledAwards.filter((k) => k !== key) : [...settings.disabledAwards, key])
+                        }
+                      />
+                    }
+                    label={
+                      <span>
+                        {a.title ?? key}: <b>{a.winner}</b> ({a.count.toLocaleString()})
+                      </span>
+                    }
+                  />
+                </Grid>
+              ))}
+            </Grid>
+            <Stack spacing={1} sx={{ mt: 2 }}>
+              {settings.customAwards.map((a, i) => (
+                <Box key={i} sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', alignItems: 'center' }}>
+                  <TextField
+                    size="small"
+                    label="Award title"
+                    value={a.title}
+                    onChange={(e) => set('customAwards', settings.customAwards.map((x, k) => (k === i ? { ...x, title: e.target.value } : x)))}
+                  />
+                  <Select
+                    size="small"
+                    value={a.type}
+                    onChange={(e) => set('customAwards', settings.customAwards.map((x, k) => (k === i ? { ...x, type: e.target.value as CustomAwardDef['type'] } : x)))}
+                  >
+                    <MenuItem value="keyword">Messages containing</MenuItem>
+                    <MenuItem value="reaction_given">Reactions given</MenuItem>
+                    <MenuItem value="reaction_received">Reactions received</MenuItem>
+                  </Select>
+                  <TextField
+                    size="small"
+                    sx={{ flex: 1, minWidth: 180 }}
+                    label={a.type === 'keyword' ? 'Words (comma-separated)' : 'Emojis (comma-separated)'}
+                    value={a.values}
+                    onChange={(e) => set('customAwards', settings.customAwards.map((x, k) => (k === i ? { ...x, values: e.target.value } : x)))}
+                  />
+                  <IconButton aria-label="Remove award" onClick={() => set('customAwards', settings.customAwards.filter((_, k) => k !== i))}>
+                    <DeleteIcon />
+                  </IconButton>
+                </Box>
+              ))}
+              <Box>
+                <Button size="small" onClick={() => set('customAwards', [...settings.customAwards, { title: '', type: 'keyword', values: '' }])}>
+                  + Add custom award
+                </Button>
+              </Box>
+            </Stack>
+          </Paper>
+
+          <Paper sx={{ p: { xs: 2, md: 3 }, mb: 3 }}>
+            <Typography variant="h6">4. Quoted messages</Typography>
+            <FormControlLabel
+              control={<Checkbox checked={settings.includePopularMessages} onChange={(e) => set('includePopularMessages', e.target.checked)} />}
+              label="Include each person's most-reacted-to message as a quote"
+            />
+            {settings.includePopularMessages && (
+              <Box sx={{ mt: 1 }}>
+                <Button size="small" variant="outlined" onClick={build} disabled={busy}>
+                  Review quotes
+                </Button>
+                {quotes.map((q) => (
+                  <FormControlLabel
+                    key={q.realId}
+                    sx={{ display: 'flex', mt: 1 }}
+                    control={
+                      <Checkbox
+                        checked={!settings.excludedPopularMessages.includes(q.realId)}
+                        onChange={(e) =>
+                          set(
+                            'excludedPopularMessages',
+                            e.target.checked ? settings.excludedPopularMessages.filter((x) => x !== q.realId) : [...settings.excludedPopularMessages, q.realId],
+                          )
+                        }
+                      />
+                    }
+                    label={
+                      <span>
+                        <b>{q.name}:</b> "{q.text}"
+                      </span>
+                    }
+                  />
+                ))}
+              </Box>
+            )}
+          </Paper>
+
+          <Paper sx={{ p: { xs: 2, md: 3 }, mb: 3 }}>
+            <Typography variant="h6">5. Preview and share</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+              The snapshot holds totals, awards, rankings, names, blurbs and any quotes you included. It never holds other messages,
+              phone numbers or Signal ids.
+            </Typography>
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+              <Button
+                variant="outlined"
+                disabled={busy}
+                onClick={async () => {
+                  if (await build()) setPreview(true);
+                }}
+              >
+                Preview
+              </Button>
+              <Button variant="contained" disabled={busy} onClick={createLink}>
+                Create encrypted link
+              </Button>
+              <Button variant="outlined" disabled={busy} onClick={downloadFile}>
+                Download .snapshot file
+              </Button>
+              <Box sx={{ flexGrow: 1 }} />
+              <Button size="small" onClick={() => download(JSON.stringify(settings, null, 2), 'wrapped-settings.json', 'application/json')}>
+                Save settings
+              </Button>
+              <Button size="small" component="label">
+                Load settings
+                <input hidden type="file" accept=".json" onChange={(e) => e.target.files?.[0] && importSettings(e.target.files[0])} />
+              </Button>
+            </Stack>
+            {link && (
+              <Alert severity="success" sx={{ mt: 2 }}>
+                <Typography variant="body2" sx={{ mb: 1 }}>
+                  Downloaded <code>{link.file}</code>. To publish it, put it in <code>frontend/public/snapshots/</code> and deploy. Then share
+                  this link inside your Signal group. The key after the last <code>/</code> is what unlocks it; it is never sent to any server.
+                </Typography>
+                <TextField fullWidth size="small" value={link.url} InputProps={{ readOnly: true }} onFocus={(e) => e.target.select()} />
+              </Alert>
+            )}
+          </Paper>
+        </>
+      )}
+
+      <Dialog fullScreen open={preview && !!built} onClose={() => setPreview(false)}>
+        {built && (
+          <SnapshotView
+            bundle={built.bundle}
+            banner={
+              <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, bgcolor: '#fff4ce', py: 0.5 }}>
+                <Typography variant="body2">Preview: this is what recipients will see.</Typography>
+                <IconButton size="small" aria-label="Close preview" onClick={() => setPreview(false)}>
+                  <CloseIcon fontSize="small" />
+                </IconButton>
+              </Box>
+            }
+          />
+        )}
+      </Dialog>
+    </Box>
+  );
+};
+
+export default SnapshotBuilder;

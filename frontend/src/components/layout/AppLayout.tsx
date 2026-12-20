@@ -14,24 +14,13 @@ import {
   Typography, 
   Alert, 
   Dialog, 
-  DialogTitle, 
   DialogContent, 
-  DialogActions, 
   IconButton, 
-  TextField, 
-  Select, 
-  MenuItem, 
-  FormControl, 
-  InputLabel, 
-  CircularProgress, 
   Tooltip,
   useTheme,
   useMediaQuery,
   Divider
 } from '@mui/material';
-import type { Conversation, Filters } from '../../core/types';
-import { tz } from '../../core/time';
-import { exportDashboardHtml } from '../../utils/exportFlow';
 import {
   Dashboard as DashboardIcon,
   Person as PersonIcon,
@@ -41,6 +30,7 @@ import {
   Close as CloseIcon,
   GitHub as GitHubIcon,
   Menu as MenuIcon,
+  AutoAwesome as AutoAwesomeIcon,
 } from '@mui/icons-material';
 
 interface AppLayoutProps {
@@ -55,10 +45,6 @@ interface AppLayoutProps {
   children?: React.ReactNode;
   showWelcome: boolean;
   onCloseWelcome: () => void;
-  /** Conversations offered in the export dialog. */
-  conversations: Conversation[];
-  /** Current period/time-zone filters; the export dialog can override the dates. Null in snapshot mode. */
-  exportFilters: Filters | null;
   /** Shared period picker, rendered above every page when data is loaded. */
   filterBar?: React.ReactNode;
   basePath?: string;
@@ -76,8 +62,6 @@ const AppLayout: React.FC<AppLayoutProps> = ({
   children,
   showWelcome,
   onCloseWelcome,
-  conversations,
-  exportFilters,
   filterBar,
   basePath = '/app',
 }) => {
@@ -88,15 +72,6 @@ const AppLayout: React.FC<AppLayoutProps> = ({
   const [welcomeOpen, setWelcomeOpen] = useState(showWelcome);
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false);
   
-  // Export dialog state
-  const [exportOpen, setExportOpen] = useState(false);
-  const [exportSelectedConvo, setExportSelectedConvo] = useState<string>('');
-  const [exportStartDate, setExportStartDate] = useState<string | null>(null);
-  const [exportEndDate, setExportEndDate] = useState<string | null>(null);
-  const [exporting, setExporting] = useState(false);
-  const [exportProgress, setExportProgress] = useState(0);
-  const [exportStatus, setExportStatus] = useState<string>('');
-
   useEffect(() => {
     setWelcomeOpen(showWelcome);
   }, [showWelcome]);
@@ -113,32 +88,6 @@ const AppLayout: React.FC<AppLayoutProps> = ({
 
   const isSnapshotMode = basePath !== '/app';
 
-  const handleExport = async () => {
-    if (!exportFilters) return;
-    setExporting(true);
-    setExportProgress(0);
-    setExportStatus('Analyzing…');
-    try {
-      const z = tz(exportFilters.timeZone);
-      const filters: Filters = {
-        ...exportFilters,
-        ...(exportStartDate ? { startMs: z.startOfDay(exportStartDate) } : {}),
-        ...(exportEndDate ? { endMs: z.endOfDay(exportEndDate) } : {}),
-        conversationIds: exportSelectedConvo ? [exportSelectedConvo] : undefined,
-      };
-      const fileBase = (currentDbName || 'signal-export').replace(/\.[^.]+$/, '');
-      await exportDashboardHtml(filters, fileBase, (pct, status) => {
-        setExportProgress(pct);
-        setExportStatus(status);
-      });
-      setExportOpen(false);
-    } catch (err) {
-      setExportStatus(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
-    } finally {
-      setExporting(false);
-    }
-  };
-
   const menuItems = [
     ...(isSnapshotMode ? [] : [{ text: 'Summary', icon: <SummarizeIcon />, path: `${basePath}/summary` }]),
     { text: 'Group Chats', icon: <DashboardIcon />, path: `${basePath}/groupchats` },
@@ -148,6 +97,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
   if (!isSnapshotMode) {
     menuItems.push(
       { text: '1:1 Stats', icon: <ChatIcon />, path: `${basePath}/oneonones` },
+      { text: 'Create Wrapped', icon: <AutoAwesomeIcon />, path: `${basePath}/snapshot` },
     );
   }
 
@@ -230,7 +180,8 @@ const AppLayout: React.FC<AppLayoutProps> = ({
                   <Button
                     variant="contained"
                     color="primary"
-                    onClick={() => setExportOpen(true)}
+                    component={Link}
+                    to={`${basePath}/snapshot`}
                     sx={{
                       ml: 1,
                       backgroundColor: 'white',
@@ -246,7 +197,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
                       px: { xs: 1, sm: 2 },
                     }}
                   >
-                    Export
+                    Create Wrapped
                   </Button>
                 </>
               )}
@@ -254,69 +205,6 @@ const AppLayout: React.FC<AppLayoutProps> = ({
           )}
         </Toolbar>
       </AppBar>
-
-      {!isSnapshotMode && (
-        <Dialog open={exportOpen} onClose={() => setExportOpen(false)} maxWidth="sm" fullWidth>
-          <DialogTitle>Export Dashboard</DialogTitle>
-          <DialogContent>
-            <Box sx={{ display: 'flex', gap: 2, flexDirection: 'column', mt: 1 }}>
-              <Box sx={{ display: 'flex', gap: 2 }}>
-                <TextField
-                  label="Start date"
-                  type="date"
-                  value={exportStartDate ?? ''}
-                  onChange={(e) => setExportStartDate(e.target.value || null)}
-                  InputLabelProps={{ shrink: true }}
-                  fullWidth
-                />
-                <TextField
-                  label="End date"
-                  type="date"
-                  value={exportEndDate ?? ''}
-                  onChange={(e) => setExportEndDate(e.target.value || null)}
-                  InputLabelProps={{ shrink: true }}
-                  fullWidth
-                />
-              </Box>
-
-              <FormControl fullWidth>
-                <InputLabel id="export-convos-label">Conversation</InputLabel>
-                <Select
-                  labelId="export-convos-label"
-                  value={exportSelectedConvo}
-                  label="Conversation"
-                  onChange={(e) => setExportSelectedConvo(e.target.value)}
-                >
-                  <MenuItem value="">
-                    <em>All Conversations</em>
-                  </MenuItem>
-                  {conversations.map((c) => (
-                    <MenuItem key={c.id} value={c.id}>
-                      <ListItemText primary={c.name} />
-                    </MenuItem>
-                  ))}
-                </Select>
-              </FormControl>
-              {exporting && (
-                  <Box sx={{ mt: 2 }}>
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 1 }}>
-                          <CircularProgress size={20} /> 
-                          <Typography variant="body2" color="text.secondary">
-                              Processing... {exportProgress}%
-                          </Typography>
-                      </Box>
-                      <Typography variant="caption" color="text.secondary">{exportStatus}</Typography>
-                  </Box>
-              )}
-              {!exporting && exportStatus.startsWith('Export failed') && <Alert severity="error">{exportStatus}</Alert>}
-            </Box>
-          </DialogContent>
-          <DialogActions>
-            <Button onClick={() => setExportOpen(false)} disabled={exporting}>Cancel</Button>
-            <Button onClick={handleExport} variant="contained" disabled={exporting}>Export</Button>
-          </DialogActions>
-        </Dialog>
-      )}
 
       {/* Welcome Dialog */}
       <Dialog open={welcomeOpen} onClose={handleWelcomeClose} maxWidth={false} fullWidth PaperProps={{ sx: { width: { xs: '100vw', sm: '100vw', md: '100vw', lg: '97vw' }, height: { xs: '100vh', sm: '100vh', md: '100vh', lg: '97vh' }, maxWidth: 'none', maxHeight: 'none', m: 0, borderRadius: 4, display: 'flex', flexDirection: 'column' } }}>
@@ -422,15 +310,14 @@ const AppLayout: React.FC<AppLayoutProps> = ({
               </ListItem>
               <ListItem disablePadding>
                 <ListItemButton 
-                  onClick={() => {
-                    setExportOpen(true);
-                    setMobileDrawerOpen(false);
-                  }}
+                  component={Link}
+                  to={`${basePath}/snapshot`}
+                  onClick={() => setMobileDrawerOpen(false)}
                 >
                   <ListItemIcon>
                     <SummarizeIcon />
                   </ListItemIcon>
-                  <ListItemText primary="Export" />
+                  <ListItemText primary="Create Wrapped" />
                 </ListItemButton>
               </ListItem>
             </>

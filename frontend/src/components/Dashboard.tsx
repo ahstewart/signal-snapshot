@@ -70,6 +70,10 @@ interface DashboardProps {
   conversations: Conversation[];
   selectedConversationIds: string[];
   onConversationSelect: (ids: string[]) => void;
+  /** Overrides for embedding (e.g. the snapshot viewer). */
+  title?: string;
+  subtitle?: string;
+  hideConversationPicker?: boolean;
 }
 
 const Dashboard: React.FC<DashboardProps> = ({ 
@@ -79,6 +83,9 @@ const Dashboard: React.FC<DashboardProps> = ({
   conversations,
   selectedConversationIds,
   onConversationSelect,
+  title,
+  subtitle,
+  hideConversationPicker,
 }: DashboardProps) => {
   const location = useLocation();
   const isSnapshotMode = location.pathname.startsWith('/s/');
@@ -547,10 +554,10 @@ const Dashboard: React.FC<DashboardProps> = ({
   return (
     <Box sx={{ p: { xs: 2, md: 4 }, overflowX: 'hidden', width: '100%', boxSizing: 'border-box' }}>
       <PageHeader 
-        title={isSnapshotMode ? "🍆 Absolute Units 🍆 Year in Review" : "Group Chat Analytics"}
-        subtitle={isSnapshotMode ? "" : "Showing all conversations. Pick a group chat to focus on it."}
+        title={title ?? (isSnapshotMode ? "🍆 Absolute Units 🍆 Year in Review" : "Group Chat Analytics")}
+        subtitle={subtitle ?? (isSnapshotMode ? "" : "Showing all conversations. Pick a group chat to focus on it.")}
       >
-        {!isSnapshotMode && (
+        {!isSnapshotMode && !hideConversationPicker && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%', mt: { xs: 1, md: 2 } }}>
             <Autocomplete
               fullWidth

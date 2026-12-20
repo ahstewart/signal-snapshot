@@ -11,6 +11,7 @@ import initSqlJs from 'sql.js';
 import { Engine } from '../core/engine';
 import { linesFromBlob } from '../core/importers/signalJsonExport';
 import type { MergeCandidate } from '../core/merge';
+import type { SnapshotOptions } from '../core/snapshot/build';
 import type { CustomAwardDef, Filters, ProgressCallback } from '../core/types';
 
 let enginePromise: Promise<Engine> | null = null;
@@ -91,6 +92,14 @@ const api = {
 
   async directChatStats(conversationId: string, filters: Filters) {
     return (await engine()).directChatStats(conversationId, filters);
+  },
+
+  async buildSnapshot(opts: SnapshotOptions) {
+    return (await engine()).buildSnapshot(opts);
+  },
+
+  async personMessages(personId: string, filters: Filters) {
+    return (await engine()).personMessages(personId, filters);
   },
 };
 

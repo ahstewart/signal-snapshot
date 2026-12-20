@@ -337,26 +337,33 @@ It only needs a **sources table and a dedupe upsert**, so plan it into Phase 2.
   - Deferred with the data cleanup: `app/`, which still holds the owner's summaries and merged export.
   - Deferred to Phase 2: the `public/decrypt` binaries, which are still linked from onboarding.
 
-### Phase 2: Ingestion (~1–2 weeks)
+### Phase 2: Ingestion: mostly done 2026-12-20
 - [x] **Spike:** document the JSON format (Desktop export) → [signal-export-format.md](signal-export-format.md).
 - [x] Repeat the structure scan on a **phone** export. The format is identical; it covers only
       2026-11-01 → 2026-12-20, with no overlap with the Desktop export. See
       [signal-export-format.md](signal-export-format.md#desktop-vs-phone-exports).
-- [ ] Group matching across sources:
-  1. Message overlap (`author ACI, dateSent`), when the sources overlap.
-  2. Otherwise **member-ACI Jaccard similarity + title**.
-  3. Always shown to the user as "These look like the same chat: merge?"
-- [ ] JSON-export importer (streaming, in the worker).
-- [ ] In-browser SQLCipher decryption, plus a key wizard with per-OS one-line commands. Retire the
-      binaries and `window.prompt`.
-- [ ] Multi-source import, dedupe and the sources UI.
-- [ ] Rewrite the onboarding flow: "Export from Signal → drop the file here", with the Desktop-DB route
-      under "Advanced".
+- [x] Group matching across sources:
+  1. Message overlap (`author ACI, dateSent`) merges automatically.
+  2. Otherwise **member-ACI Jaccard similarity + title** is suggested as "These look like the same
+     chat: merge?" for the user to confirm.
+- [x] JSON-export importer (streaming, in the worker).
+- [ ] **Deferred:** in-browser SQLCipher decryption, plus a key wizard with per-OS one-line commands.
+      The JSON export now covers every platform, and there's no safe test vector without real data.
+      Retire the binaries and `window.prompt` when it lands.
+- [x] Multi-source import, dedupe and the sources UI.
+- [x] Onboarding: "Export from Signal → drop the file here", with the Desktop-DB route as an
+      alternative.
 
-### Phase 3: Snapshots v2 (~2 weeks)
-- [ ] `SnapshotBundle` schema, builder, review screen and blurbs import.
-- [ ] Shared viewer components: story mode and explore mode.
-- [ ] Delivery: encrypted link, `.snapshot` file, single-file HTML. PNG share cards.
+### Phase 3: Snapshots v2: core done 2026-12-20
+- [x] `SnapshotBundle` schema, builder, review screen and blurbs import (settings JSON with
+      `blurbsByName`; per-person "download their messages" prompt pack for an external AI tool).
+- [x] Shared viewer components: story mode, explore mode (person × month filters, hour × weekday
+      heatmap, reaction partners), people.
+- [x] Delivery: encrypted link (`#/w/<id>/<key>`, file in `public/snapshots/`) and `.snapshot` file.
+      The old CDN-loading HTML export is removed.
+- [ ] Single-file HTML export (`vite-plugin-singlefile`) for people who want a file that opens offline.
+- [ ] PNG share cards from story slides.
+- [ ] Lazy-load the viewer so `/w/...` doesn't download the analytics engine.
 
 ### Phase 4: Richer analytics and polish (ongoing)
 - [ ] The new metrics from §4.4; year-over-year comparison.

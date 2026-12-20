@@ -1,0 +1,95 @@
+import { test, expect, type Page } from '@playwright/test';
+import fs from 'node:fs';
+import path from 'node:path';
+import { FIXTURE_DB } from './global-setup';
+
+/** Wrapped: build in the app, preview, publish as an encrypted link, open as a file. All same-origin. */
+const BUILD_SNAPSHOTS = path.resolve('build', 'snapshots');
+
+const ORIGIN = 'http://127.0.0.1:5056';
+const offOrigin = (page: Page) => {
+  const bad: string[] = [];
+  page.on('request', (r) => {
+    const u = new URL(r.url());
+    if (!['blob:', 'data:'].includes(u.protocol) && u.origin !== ORIGIN) bad.push(r.url());
+  });
+  return bad;
+};
+
+async function openBuilder(page: Page) {
+  await page.goto('/');
+  await page.locator('#db-upload').setInputFiles(FIXTURE_DB);
+  await expect(page.getByText('Total Messages')).toBeVisible({ timeout: 30_000 });
+  await page.getByRole('link', { name: 'Create Wrapped' }).first().click();
+  const convs = page.getByLabel('Conversations');
+  await convs.click();
+  await page.getByRole('option').first().click();
+  await page.keyboard.press('Escape');
+  await page.getByLabel('Title', { exact: true }).fill('Test Wrapped 2026');
+}
+
+test('previews a Wrapped, publishes it as an encrypted link and opens it', async ({ page }) => {
+  const bad = offOrigin(page);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await openBuilder(page);
+
+  await page.getByRole('button', { name: 'Preview' }).click();
+  await expect(page.getByTestId('story')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText('Test Wrapped 2026').first()).toBeVisible();
+  await page.getByRole('tab', { name: 'Explore' }).click();
+  await expect(page.getByText('Total Messages').last()).toBeVisible();
+  await page.getByRole('tab', { name: 'People' }).click();
+  await page.getByLabel('Close preview').click();
+
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Create encrypted link' }).click()]);
+  const file = download.suggestedFilename();
+  expect(file).toMatch(/^[A-Za-z0-9_-]{8,64}\.snap$/);
+  fs.mkdirSync(BUILD_SNAPSHOTS, { recursive: true });
+  const dest = path.join(BUILD_SNAPSHOTS, file);
+  await download.saveAs(dest);
+  const bytes = fs.readFileSync(dest);
+  // Encrypted: none of the people's names or the title appear in the published file.
+  expect(bytes.includes(Buffer.from('Test Wrapped'))).toBe(false);
+
+  const url = await page.locator('input[readonly]').inputValue();
+  expect(url).toContain(`#/w/${file.replace('.snap', '')}/`);
+  try {
+    const fresh = await page.context().newPage();
+    const bad2 = offOrigin(fresh);
+    await fresh.goto(url);
+    await expect(fresh.getByTestId('story')).toBeVisible({ timeout: 15_000 });
+    await expect(fresh.getByText('Test Wrapped 2026').first()).toBeVisible();
+
+    // A wrong key fails cleanly.
+    await fresh.goto(url.replace(/\/[^/]+$/, '/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'));
+    await fresh.reload();
+    await expect(fresh.getByRole('alert')).toBeVisible();
+    // A link to a snapshot that isn't published says so.
+    await fresh.goto(url.replace(/#\/w\/[^/]+\//, '#/w/doesnotexist123/'));
+    await fresh.reload();
+    await expect(fresh.getByText(/doesn't exist/)).toBeVisible();
+    expect(bad2).toEqual([]);
+  } finally {
+    fs.rmSync(dest, { force: true });
+  }
+  expect(bad).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('opens a downloaded .snapshot file', async ({ page }) => {
+  await openBuilder(page);
+  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download .snapshot file' }).click()]);
+  expect(download.suggestedFilename()).toMatch(/\.snapshot$/);
+  const tmp = path.join(test.info().outputDir, download.suggestedFilename());
+  await download.saveAs(tmp);
+
+  await page.goto('/#/open');
+  await page.locator('#snapshot-file').setInputFiles(tmp);
+  await expect(page.getByTestId('story')).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText('Test Wrapped 2026').first()).toBeVisible();
+
+  await page.reload(); // a fresh viewer; the file picker is back
+  await page.locator('#snapshot-file').setInputFiles({ name: 'bad.snapshot', mimeType: 'application/octet-stream', buffer: Buffer.from('nope') });
+  await expect(page.getByRole('alert')).toBeVisible();
+});

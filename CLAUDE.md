@@ -29,7 +29,8 @@ npm install
 npm start            # Vite dev server on :3000
 npm run build        # tsc --noEmit && vite build -> frontend/build
 npx tsc --noEmit     # type-check
-npm test             # Vitest unit tests (src/**/*.test.ts, Node, synthetic data only)
+npm test             # Vitest unit tests (src/**/*.test.ts, Node, synthetic data only;
+                     #   the first run after a package.json change can flake: rerun once)
 npm run fixture      # generate the synthetic Signal DB -> test-fixtures/synthetic-signal.sqlite
 npm run test:e2e     # Playwright (local Chrome, headless) against build/: run `npm run build` first
 npm run deploy       # builds, then pushes build/ to gh-pages (CNAME www.signalsnapshot.com)
@@ -72,16 +73,29 @@ Debug flags (env, read at build time): `VITE_DEBUG_DB`, `VITE_DEBUG_AWARDS`.
   - Pages call the worker client and ignore stale responses.
   - `AnalyticsData` keeps the legacy shape plus `meta`. `meta.hourBuckets === 'local'` distinguishes
     engine output from the legacy static snapshot, which used UTC hours shown as Pacific time.
-- **Decryption:** only plaintext SQLite works. Encrypted files get a clear error. Users get plaintext
-  through the external `signal-decrypt` tool (binaries in `frontend/public/decrypt/`). In-browser
-  SQLCipher and the JSON-export importer are Phase 2.
-- **Routes:** `/app/{summary,groupchats,oneonones,individual}` is the live app.
-  `/s/:snapshotId/{groupchats,individual}` is the legacy snapshot mode, rendering `STATIC_SNAPSHOT`
-  (`utils/staticSnapshot.ts` + `utils/userSummaries.ts`). The snapshot ID isn't checked. Phase 3 replaces
-  this with encrypted snapshot bundles.
-- **Export:** `utils/exportFlow.ts` computes the data in the worker, then
-  `utils/export.ts#createDashboardHtml` builds a standalone HTML file. That viewer still loads React,
-  MUI and Recharts from jsDelivr when the *recipient* opens it. Phase 3 replaces it.
+- **Decryption:** only plaintext SQLite works. Encrypted files get a clear error. The recommended input
+  is Signal's own JSON chat export (`importers/signalJsonExport.ts`); the Desktop DB route uses the
+  external `signal-decrypt` tool (binaries in `frontend/public/decrypt/`). In-browser SQLCipher is deferred.
+- **Multiple sources:** `ImportPanel` / `SourcesDialog` add files on top of each other. `core/merge.ts`
+  merges groups automatically when sources share messages, and otherwise suggests matches (members +
+  title) in `MergeDialog` for the user to confirm.
+- **Routes:**
+  - `/app/{summary,groupchats,oneonones,individual,snapshot}` is the live app. `snapshot` is the
+    Wrapped builder (`components/SnapshotBuilder.tsx`).
+  - `/w/:id/:key` opens a published Wrapped: it fetches `snapshots/<id>.snap` from the same origin and
+    decrypts it with the key from the URL fragment (never sent to a server).
+  - `/open` opens a `.snapshot` file locally.
+  - `/s/:snapshotId/{groupchats,individual}` is the legacy 2025 snapshot mode, rendering
+    `STATIC_SNAPSHOT` (`utils/staticSnapshot.ts` + `utils/userSummaries.ts`).
+- **Wrapped (snapshots v2):**
+  - `core/snapshot/build.ts` turns the canonical DB into a `SnapshotBundle`: pseudonymous ids (`p1`,
+    `c1`), no ACIs/group ids/phone numbers, only the chosen chats and period. Quotes are opt-in.
+    Tests in `snapshot.test.ts` check nothing else leaks; keep them passing when adding fields.
+  - `core/snapshot/codec.ts`: `.snap` = AES-256-GCM(gzip(JSON)), key in the link; `.snapshot` = plain
+    gzip for files shared directly.
+  - `src/viewer/` renders a bundle with no worker or DB: `StoryMode` (tap-through cards),
+    `CubeExplorer` (person × day × hour data), `PersonView`, and the shared `Dashboard`.
+  - Publishing = drop the downloaded `.snap` into `frontend/public/snapshots/` and deploy.
 - **`app/`** (Python) is not used by the frontend. `main.py`/`analytics.py` are an old FastAPI CSV
   prototype. `merge_dbs.py` (merges two Signal DBs, matching conversations by name), `chat_export.py`
   and `parse_by_user.py` (prepare per-user text for an external LLM) are one-off scripts with hardcoded
@@ -155,7 +169,7 @@ The pre-2026 `utils/database.ts` (deleted) had these. The engine has tests for e
 - `gayest`/`putting_from_the_rough` were in-jokes. They're now `customAwards`.
 
 Still legacy: snapshot mode (`/s/...`) shows "2025"/"Units 2025" titles and the old award names.
-That's intentional for the 2025 static snapshot until Phase 3.
+That's intentional for the 2025 static snapshot; new Wrapped use `/w/...`.
 
 ## Conventions
 

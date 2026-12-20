@@ -8,6 +8,8 @@ import OneOnOnesPage from './components/OneOnOnesPage';
 import FilterBar from './components/FilterBar';
 import AppLayout from './components/layout/AppLayout';
 import ImportPanel from './components/ImportPanel';
+import SnapshotBuilder from './components/SnapshotBuilder';
+import { SnapshotFilePage, SnapshotLinkPage } from './viewer/SnapshotViewer';
 import MergeDialog from './components/MergeDialog';
 import SourcesDialog from './components/SourcesDialog';
 import type { MergeCandidate } from './core/merge';
@@ -15,7 +17,7 @@ import './App.css';
 import type { AnalyticsData, Conversation, Filters, IndividualStatsData, SourceInfo, User } from './core/types';
 import { defaultTimeZone } from './core/time';
 import { STATIC_SNAPSHOT } from './utils/staticSnapshot';
-import { type Period, periodRange, yearsBetween } from './utils/period';
+import { type Period, periodLabel, periodRange, yearsBetween } from './utils/period';
 import { pickSource } from './utils/pickSource';
 import { getAnalyticsClient, progressProxy } from './worker/client';
 
@@ -37,8 +39,6 @@ const SnapshotRoute: React.FC<{ error: string | null; loading: boolean; analytic
       loading={loading}
       showWelcome={false}
       onCloseWelcome={() => {}}
-      conversations={analyticsData?.all_conversations ?? []}
-      exportFilters={null}
       basePath={basePath}
     />
   );
@@ -263,6 +263,10 @@ function App() {
         <Route path="/" element={<Navigate to="/app/summary" replace />} />
         <Route path="/app" element={<Navigate to="/app/summary" replace />} />
 
+        {/* SNAPSHOT VIEWER (v2): encrypted link or local .snapshot file */}
+        <Route path="/w/:id/:key/*" element={<SnapshotLinkPage />} />
+        <Route path="/open" element={<SnapshotFilePage />} />
+
         {/* SNAPSHOT ROUTES (legacy static snapshot) */}
         <Route path="/snapshot/*" element={<Navigate to={`/s/${HARDCODED_SNAPSHOT_ID}/groupchats`} replace />} />
         <Route path="/s/:snapshotId/*" element={<SnapshotRoute error={error} loading={loading} analyticsData={analyticsData} />}>
@@ -309,8 +313,6 @@ function App() {
               loading={loading}
               showWelcome={showWelcome}
               onCloseWelcome={() => setShowWelcome(false)}
-              conversations={conversations}
-              exportFilters={filters}
               filterBar={filterBar}
               basePath="/app"
             />
@@ -346,6 +348,17 @@ function App() {
           <Route
             path="individual"
             element={<IndividualStats data={statsData} loading={false} error={null} users={users} selectedUser={selectedUser} onUserSelect={setSelectedUser} />}
+          />
+          <Route
+            path="snapshot"
+            element={
+              <SnapshotBuilder
+                conversations={groupConversations}
+                filters={filters}
+                periodLabel={periodLabel(period)}
+                defaultConversationIds={selectedConversationIds}
+              />
+            }
           />
         </Route>
         <Route path="*" element={<Navigate to="/app/summary" replace />} />
