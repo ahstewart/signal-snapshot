@@ -40,6 +40,24 @@ export function busiestMonth(b: SnapshotBundle): { month: string; messages: numb
   return best;
 }
 
+/** The top sender of each calendar month, in order. */
+export function monthlyMvps(b: SnapshotBundle): { month: string; personId: string; messages: number }[] {
+  const byMonth = new Map<string, Map<number, number>>();
+  for (const [p, d, n] of b.cube.messagesByPersonDay) {
+    const m = b.cube.days[d].slice(0, 7);
+    const per = byMonth.get(m) ?? byMonth.set(m, new Map()).get(m)!;
+    per.set(p, (per.get(p) ?? 0) + n);
+  }
+  return [...byMonth.entries()]
+    .sort(([a], [c]) => a.localeCompare(c))
+    .map(([month, per]) => {
+      const [p, messages] = [...per.entries()].sort((x, y) => y[1] - x[1] || x[0] - y[0])[0];
+      return { month, personId: b.people[p].id, messages };
+    });
+}
+
+export const fmtShortMonth = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString(undefined, { month: 'short', timeZone: 'UTC' });
+
 export const fmtMonth = (m: string) => new Date(`${m}-15T12:00:00Z`).toLocaleDateString(undefined, { month: 'long', year: 'numeric', timeZone: 'UTC' });
 
 /** Undirected reply counts between two people, strongest first. */

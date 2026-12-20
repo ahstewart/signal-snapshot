@@ -4,7 +4,7 @@ import { Image as ImageIcon } from '@mui/icons-material';
 import type { SnapshotBundle } from '../core/snapshot/types';
 import { fmtDay, fmtHour, fmtNum, fmtRange, GRADIENTS } from './format';
 import { saveCardImage } from './shareCard';
-import { busiestMonth, conversationPairs, fmtMonth, longestSilence, longestStreak } from './insights';
+import { busiestMonth, conversationPairs, fmtMonth, fmtShortMonth, longestSilence, longestStreak, monthlyMvps } from './insights';
 
 /** A story card as plain data, so the same card renders on screen and as a PNG share image. */
 export interface StoryCard {
@@ -87,6 +87,21 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
   }
 
   const name = (id: string) => people.find((p) => p.id === id)?.name ?? '?';
+  const mvps = monthlyMvps(bundle);
+  if (mvps.length >= 2) {
+    const shown = mvps.slice(-12);
+    const multiYear = new Set(shown.map((m) => m.month.slice(0, 4))).size > 1;
+    const winners = new Set(shown.map((m) => m.personId));
+    out.push(
+      winners.size === 1
+        ? { key: 'mvps', label: 'Monthly MVP', big: name(shown[0].personId), lines: [`topped the chat in all ${shown.length} months. Unstoppable.`] }
+        : {
+            key: 'mvps',
+            label: 'Monthly MVPs',
+            lines: shown.map((m) => `${fmtShortMonth(m.month)}${multiYear ? ` ${m.month.slice(2, 4)}` : ''}: ${name(m.personId)} (${fmtNum(m.messages)})`),
+          },
+    );
+  }
   const pairs = conversationPairs(bundle);
   if (pairs.length && people.length > 2) {
     out.push({

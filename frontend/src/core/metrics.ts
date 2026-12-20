@@ -241,7 +241,15 @@ export const AWARD_DEFS: Record<string, AwardDef> = {
   most_quoted: { title: 'Most Replied To', suffix: 'replies', description: 'Other people quote-replied to their messages the most' },
   conversation_starter: { title: 'Icebreaker', suffix: 'conversations started', description: 'Most often sent the first message after 4+ hours of silence' },
   most_media_sent: { title: 'Paparazzi', suffix: 'messages with attachments', description: 'Sent the most photos, videos and files' },
-  most_voice_notes: { title: 'Podcaster', suffix: 'voice notes', description: 'Sent the most voice notes' },
+  most_voice_notes: { title: 'Podcaster', suffix: 'minutes of voice notes', description: 'Recorded the most minutes of voice notes' },
+  longest_voice_note: { title: 'Filibuster', suffix: 'seconds in one voice note', description: 'Recorded the longest single voice note' },
+  pollster: { title: 'The Pollster', suffix: 'polls', description: 'Started the most polls' },
+  conversation_killer: { title: 'Conversation Killer', suffix: 'conversations ended', description: 'Most often sent the last message before 6+ hours of silence' },
+  speed_demon: { title: 'Speed Demon', suffix: '(median reply time)', description: 'Fastest typical reply when someone else had just written' },
+  left_on_read: { title: 'Leaves You on Read', suffix: '(median reply time)', description: 'Slowest typical reply when someone else had just written' },
+  double_texter: { title: 'Double Texter', suffix: 'runs of 5+ messages in a row', description: 'Most often sent 5 or more messages in a row with nobody else answering' },
+  longest_monologue: { title: 'The Monologue', suffix: 'messages in a row', description: 'Longest run of messages with nobody else getting a word in' },
+  never_misses: { title: 'Never Misses', suffix: '% of their messages got a reaction', description: 'Highest share of messages that got at least one reaction from someone else' },
   most_gifs: { title: 'GIF Lord', suffix: 'GIFs', description: 'Sent the most GIFs' },
   most_stickers: { title: 'Sticker Fiend', suffix: 'stickers', description: 'Sent the most stickers' },
   most_edits: { title: 'Second Thoughts', suffix: 'edited messages', description: 'Edited the most messages after sending' },
@@ -260,6 +268,9 @@ interface AuthorStats {
   n: number;
   withAttachments: number;
   voice: number;
+  voiceSec: number;
+  longestVoice: number | null;
+  polls: number;
   gifs: number;
   stickers: number;
   edits: number;
@@ -276,6 +287,9 @@ function authorStats(db: Database, f: Filters): AuthorStats[] {
     `SELECT m.author_id AS id, COUNT(*) AS n,
             SUM(m.attachment_count > 0) AS withAttachments,
             SUM(m.voice_count) AS voice,
+            SUM(m.voice_seconds) AS voiceSec,
+            MAX(CASE WHEN m.voice_count > 0 THEN m.voice_seconds / m.voice_count END) AS longestVoice,
+            SUM(m.kind = 'poll') AS polls,
             SUM(m.gif_count) AS gifs,
             SUM(m.kind = 'sticker') AS stickers,
             SUM(m.edited) AS edits,
@@ -287,6 +301,82 @@ function authorStats(db: Database, f: Filters): AuthorStats[] {
      GROUP BY m.author_id`,
     [f.timeZone, f.timeZone, ...s.params],
   );
+}
+
+const median = (xs: number[]) => {
+  const a = [...xs].sort((x, y) => x - y);
+  const mid = a.length >> 1;
+  return a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
+};
+
+/**
+ * Awards that need messages in order within each chat: who ends conversations, how fast people reply
+ * (a reply = previous message by someone else, under an hour earlier), and runs of messages in a row.
+ */
+function conversationFlowAwards(
+  db: Database,
+  f: Filters,
+  minMsgs: number,
+  set: (key: string, entries: [string, number][], pickLowest?: boolean, def?: AwardDef) => void,
+) {
+  const s = messageScope(f);
+  const stmt = db.prepare(
+    `SELECT m.conversation_id, m.author_id, m.sent_at FROM message m WHERE ${s.sql} ORDER BY m.conversation_id, m.sent_at, m.id`,
+  );
+  const killers = new Map<string, number>();
+  const latencies = new Map<string, number[]>();
+  const runs = new Map<string, number>();
+  const longest = new Map<string, number>();
+  const bump = (m: Map<string, number>, k: string) => m.set(k, (m.get(k) ?? 0) + 1);
+  let prev: { conv: string; author: string; at: number } | null = null;
+  let run = 0;
+  const endRun = () => {
+    if (!prev) return;
+    if (run >= 5) bump(runs, prev.author);
+    longest.set(prev.author, Math.max(longest.get(prev.author) ?? 0, run));
+  };
+  try {
+    stmt.bind(s.params);
+    while (stmt.step()) {
+      const [conv, author, at] = stmt.get() as [string, string, number];
+      if (prev && prev.conv === conv) {
+        const gap = at - prev.at;
+        if (gap >= 6 * 3_600_000) bump(killers, prev.author);
+        if (prev.author !== author) {
+          if (gap <= 3_600_000) (latencies.get(author) ?? latencies.set(author, []).get(author)!).push(gap / 1000);
+          endRun();
+          run = 1;
+        } else run++;
+      } else {
+        endRun();
+        run = 1;
+      }
+      prev = { conv, author, at };
+    }
+    endRun();
+  } finally {
+    stmt.free();
+  }
+  set('conversation_killer', [...killers.entries()]);
+  const minReplies = Math.max(5, Math.floor(minMsgs / 2));
+  const medians = [...latencies.entries()].filter(([, l]) => l.length >= minReplies).map(([id, l]) => [id, median(l)] as [string, number]);
+  // Reply times: shown in whichever unit suits the winner (seconds, minutes or hours).
+  const timed = (key: string, pickLowest: boolean) => {
+    if (!medians.length) return;
+    const winner = Math.abs(medians.reduce((best, m) => ((pickLowest ? m[1] < best[1] : m[1] > best[1]) ? m : best))[1]);
+    const [div, unit] = winner < 120 ? [1, 'seconds'] : winner < 7200 ? [60, 'minutes'] : [3600, 'hours'];
+    const d = AWARD_DEFS[key];
+    set(
+      key,
+      medians.map(([id, v]) => [id, div === 1 ? Math.max(1, Math.round(v)) : round(v / div, 1)] as [string, number]),
+      pickLowest,
+      { ...d, suffix: `${unit} (median reply time)` },
+    );
+  };
+  timed('speed_demon', true);
+  if (medians.length >= 3) timed('left_on_read', false);
+  set('double_texter', [...runs.entries()]);
+  set('longest_monologue', [...longest.entries()].filter(([, n]) => n >= 5));
 }
 
 function computeAwards(
@@ -360,7 +450,27 @@ function computeAwards(
     ),
   );
   set('most_media_sent', from((x) => x.withAttachments));
-  set('most_voice_notes', from((x) => x.voice));
+  // Podcaster by minutes when the source recorded durations, otherwise by count.
+  if (stats.some((x) => x.voiceSec > 0)) {
+    set('most_voice_notes', from((x) => round(x.voiceSec / 60, 1)));
+    set('longest_voice_note', from((x) => Math.round(x.longestVoice ?? 0)));
+  } else {
+    set('most_voice_notes', from((x) => x.voice), false, { title: 'Podcaster', suffix: 'voice notes', description: 'Sent the most voice notes' });
+  }
+  set('pollster', from((x) => x.polls));
+  conversationFlowAwards(db, f, minMsgs, set);
+  set(
+    'never_misses',
+    all<{ id: string; n: number; hit: number }>(
+      db,
+      `SELECT m.author_id AS id, COUNT(*) AS n,
+              SUM(EXISTS (SELECT 1 FROM reaction r WHERE r.message_id = m.id AND r.reactor_id != m.author_id)) AS hit
+       FROM message m WHERE ${s.sql} GROUP BY m.author_id`,
+      s.params,
+    )
+      .filter((r) => r.n >= minMsgs)
+      .map((r) => [r.id, round((r.hit * 100) / r.n, 1)] as [string, number]),
+  );
   set('most_gifs', from((x) => x.gifs));
   set('most_stickers', from((x) => x.stickers));
   set('most_edits', from((x) => x.edits));

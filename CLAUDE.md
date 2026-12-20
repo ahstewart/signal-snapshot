@@ -93,6 +93,8 @@ Debug flags (env, read at build time): `VITE_DEBUG_DB`, `VITE_DEBUG_AWARDS`.
 - **Wrapped (snapshots v2):**
   - `core/snapshot/build.ts` turns the canonical DB into a `SnapshotBundle`: pseudonymous ids (`p1`,
     `c1`), no ACIs/group ids/phone numbers, only the chosen chats and period. Quotes and signature words (`core/words.ts`) are opt-in and reviewed in the builder.
+    Award titles/descriptions can be renamed per Wrapped (`awardOverrides`); the engine defaults in
+    `AWARD_DEFS` stay unchanged.
     Tests in `snapshot.test.ts` check nothing else leaks; keep them passing when adding fields.
   - `core/snapshot/codec.ts`: `.snap` = AES-256-GCM(gzip(JSON)), key in the link; `.snapshot` = plain
     gzip for files shared directly.

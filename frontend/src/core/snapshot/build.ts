@@ -17,6 +17,8 @@ export interface SnapshotOptions {
   customAwards?: CustomAwardDef[];
   /** Award keys to leave out. */
   disabledAwards?: string[];
+  /** Award key -> new title and/or description for this snapshot. Blank values keep the default. */
+  awardOverrides?: Record<string, { title?: string; description?: string }>;
   /** Real person id (ACI) -> name to show in the snapshot. */
   nameOverrides?: Record<string, string>;
   /** Include each person's most-reacted-to message as a quote. Off by default. */
@@ -93,6 +95,12 @@ function build(db: Database, opts: SnapshotOptions): BuiltSnapshot {
   });
   analytics.userNamesById = Object.fromEntries(snapshotPeople.map((p) => [p.id, p.name]));
   for (const key of opts.disabledAwards ?? []) delete analytics.awards[key];
+  for (const [key, o] of Object.entries(opts.awardOverrides ?? {})) {
+    const award = analytics.awards[key];
+    if (!award) continue;
+    if (o.title?.trim()) award.title = o.title.trim();
+    if (o.description?.trim()) award.description = o.description.trim();
+  }
   for (const award of Object.values(analytics.awards)) {
     award.winnerId = award.winnerId ? pid.get(award.winnerId) ?? null : null;
   }

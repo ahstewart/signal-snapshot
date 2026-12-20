@@ -43,6 +43,9 @@ test('previews a Wrapped, publishes it as an encrypted link and opens it', async
   await chips.first().locator('.MuiChip-deleteIcon').click();
   await expect(page.getByText(`Removed: ${removed}`)).toBeVisible();
 
+  // Awards can be renamed for this Wrapped.
+  await page.getByLabel('Rename Chatterbox').fill('The Yapper');
+
   await page.getByRole('button', { name: 'Preview' }).click();
   await expect(page.getByTestId('story')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Test Wrapped 2026').first()).toBeVisible();
@@ -50,6 +53,7 @@ test('previews a Wrapped, publishes it as an encrypted link and opens it', async
   await expect(page.getByText('Total Messages').last()).toBeVisible();
   await page.getByRole('tab', { name: 'People' }).click();
   await expect(page.getByText('Signature words')).toBeVisible();
+  await expect(page.getByTestId('person-view').getByText(/The Yapper/)).toBeVisible();
   await expect(page.getByText(/\(of \d+\)/).first()).toBeVisible(); // ranking badges
   await expect(page.getByTestId('person-view').getByText(new RegExp(`^${removed} ×`))).toHaveCount(0);
   await page.getByLabel('Close preview').click();

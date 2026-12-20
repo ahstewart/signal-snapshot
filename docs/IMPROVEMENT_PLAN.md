@@ -371,6 +371,12 @@ It only needs a **sources table and a dedupe upsert**, so plan it into Phase 2.
 - [x] Wrapped extras (2026-12-20): longest streak and silence, busiest month, chattiest duos (reply
       counts: next message by someone else within 10 min), ranking badges so everyone gets one, "talks
       most with", and opt-in, reviewable **signature words** (weighted log-odds vs. the rest of the group).
+- [x] Awards batch 2 (2026-12-20): Conversation Killer, Speed Demon / Leaves You on Read (median reply
+      time, adaptive units), Double Texter / The Monologue, Never Misses (reaction hit rate), Podcaster by
+      minutes + Filibuster (longest voice note), The Pollster; Monthly MVPs story card; per-Wrapped award
+      renaming (`awardOverrides`: title and description).
+- [ ] Next award ideas: Comeback Kid, Most Consistent, Tough Crowd, Quick Draw, One-Trick Pony,
+      Interrogator, CAPS LOCK, Laugh Track, Evidence Destroyer, Link Dumper.
 - [ ] Remaining §4.4 metrics: median reply latency, link domains, calls/pins/polls from the Desktop DB,
       year-over-year comparison.
 - [ ] PWA/offline; opt-in OPFS persistence.

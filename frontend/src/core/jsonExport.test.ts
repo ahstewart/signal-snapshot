@@ -84,7 +84,7 @@ describe('JSON export importer', () => {
     const a = engine.analytics({ ...UTC, conversationIds: engine.conversations(UTC).filter((c) => c.type === 'group').map((c) => c.id) });
     expect(a.kpis.total_messages).toBe(6);
     expect(a.kpis.total_members).toBe(4);
-    expect(a.awards.most_voice_notes).toMatchObject({ winner: 'Bob', count: 1 });
+    expect(a.awards.most_voice_notes).toMatchObject({ winner: 'Bob', count: 0.1 } );
     expect(a.awards.most_gifs).toMatchObject({ winner: 'Cat', count: 1 });
     expect(a.awards.most_edits).toMatchObject({ winner: 'Cat', count: 1 });
     expect(a.awards.most_mentioned).toMatchObject({ winner: 'You', count: 1 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SnapshotBundle } from '../core/snapshot/types';
-import { badgesFor, busiestMonth, conversationPairs, longestSilence, longestStreak, talksMostWith } from './insights';
+import { badgesFor, busiestMonth, monthlyMvps, conversationPairs, longestSilence, longestStreak, talksMostWith } from './insights';
 
 const hw = (at: Record<number, number>) => {
   const a = new Array(168).fill(0);
@@ -45,6 +45,13 @@ describe('viewer insights', () => {
 
   it('finds the busiest month', () => {
     expect(busiestMonth(bundle)).toEqual({ month: '2026-02', messages: 145 });
+  });
+
+  it('names a top sender for each month', () => {
+    expect(monthlyMvps(bundle)).toEqual([
+      { month: '2026-01', personId: 'p1', messages: 20 },
+      { month: '2026-02', personId: 'p1', messages: 80 },
+    ]);
   });
 
   it('pairs reply counts in both directions', () => {

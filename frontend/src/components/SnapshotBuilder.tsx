@@ -47,6 +47,8 @@ interface BuilderSettings {
   excludedPopularMessages: string[];
   includeSignatureWords?: boolean;
   excludedWords?: string[];
+  /** Award key -> renamed title/description for this Wrapped. */
+  awardOverrides?: Record<string, { title?: string; description?: string }>;
 }
 
 const download = (data: BlobPart, name: string, type: string) => {
@@ -77,7 +79,14 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
     excludedPopularMessages: [],
     includeSignatureWords: false,
     excludedWords: [],
+    awardOverrides: {},
   });
+  const [descOpen, setDescOpen] = useState<string[]>([]);
+  const overrideAward = (key: string, field: 'title' | 'description', value: string) =>
+    setSettings((st) => ({
+      ...st,
+      awardOverrides: { ...st.awardOverrides, [key]: { ...st.awardOverrides?.[key], [field]: value } },
+    }));
   const set = <K extends keyof BuilderSettings>(k: K, v: BuilderSettings[K]) => setSettings((s) => ({ ...s, [k]: v }));
   const [people, setPeople] = useState<User[]>([]);
   const [awards, setAwards] = useState<Record<string, Award>>({});
@@ -138,6 +147,7 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
     excludedPopularMessages: settings.excludedPopularMessages,
     includeSignatureWords: settings.includeSignatureWords,
     excludedWords: settings.excludedWords,
+    awardOverrides: settings.awardOverrides,
   });
 
   const build = async () => {
@@ -289,29 +299,66 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
           <Paper sx={{ p: { xs: 2, md: 3 }, mb: 3 }}>
             <Typography variant="h6">3. Awards</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-              Untick awards you don't want. Add your group's in-jokes as custom awards: count messages containing words, or reactions
-              given/received with certain emojis.
+              Untick awards you don't want, and rename any of them for your group (type over the name). Add your group's in-jokes as
+              custom awards: count messages containing words, or reactions given/received with certain emojis.
             </Typography>
-            <Grid container>
-              {Object.entries(awards).map(([key, a]) => (
-                <Grid item xs={12} sm={6} md={4} key={key}>
-                  <FormControlLabel
-                    control={
+            <Grid container columnSpacing={2}>
+              {Object.entries(awards).map(([key, a]) => {
+                const included = !settings.disabledAwards.includes(key);
+                const custom = key.startsWith('custom:');
+                const o = settings.awardOverrides?.[key] ?? {};
+                const showDesc = descOpen.includes(key) || !!o.description;
+                return (
+                  <Grid item xs={12} sm={6} key={key}>
+                    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 0.5, py: 0.75, opacity: included ? 1 : 0.5 }}>
                       <Checkbox
-                        checked={!settings.disabledAwards.includes(key)}
+                        checked={included}
+                        inputProps={{ 'aria-label': `Include ${a.title ?? key}` }}
                         onChange={(e) =>
                           set('disabledAwards', e.target.checked ? settings.disabledAwards.filter((k) => k !== key) : [...settings.disabledAwards, key])
                         }
                       />
-                    }
-                    label={
-                      <span>
-                        {a.title ?? key}: <b>{a.winner}</b> ({a.count.toLocaleString()})
-                      </span>
-                    }
-                  />
-                </Grid>
-              ))}
+                      <Box sx={{ flex: 1, minWidth: 0 }}>
+                        {custom ? (
+                          <Typography sx={{ mt: 1, fontWeight: 600 }}>{a.title}</Typography>
+                        ) : (
+                          <TextField
+                            variant="standard"
+                            fullWidth
+                            disabled={!included}
+                            value={o.title ?? ''}
+                            placeholder={a.title ?? key}
+                            inputProps={{ 'aria-label': `Rename ${a.title ?? key}`, style: { fontWeight: 600 } }}
+                            sx={{ '& input::placeholder': { color: 'text.primary', opacity: 0.9 } }}
+                            onChange={(e) => overrideAward(key, 'title', e.target.value)}
+                          />
+                        )}
+                        <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                          <b>{a.winner}</b> · {a.count.toLocaleString()} {a.suffix ?? ''}
+                        </Typography>
+                        {!custom && included && showDesc && (
+                          <TextField
+                            variant="standard"
+                            fullWidth
+                            multiline
+                            size="small"
+                            value={o.description ?? ''}
+                            placeholder={a.description}
+                            inputProps={{ 'aria-label': `Description for ${a.title ?? key}` }}
+                            onChange={(e) => overrideAward(key, 'description', e.target.value)}
+                            sx={{ mt: 0.5 }}
+                          />
+                        )}
+                        {!custom && included && !showDesc && (
+                          <Button size="small" sx={{ p: 0, minWidth: 0, textTransform: 'none' }} onClick={() => setDescOpen((d) => [...d, key])}>
+                            Edit description
+                          </Button>
+                        )}
+                      </Box>
+                    </Box>
+                  </Grid>
+                );
+              })}
             </Grid>
             <Stack spacing={1} sx={{ mt: 2 }}>
               {settings.customAwards.map((a, i) => (

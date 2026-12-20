@@ -150,7 +150,8 @@ describe('metrics', () => {
 
   it('computes awards with titles', () => {
     const a = engine.analytics({ ...year2026, conversationIds: ['group:gid-1'] });
-    expect(a.awards.most_voice_notes).toMatchObject({ winner: 'Bob', count: 1, title: 'Podcaster' });
+    expect(a.awards.most_voice_notes).toMatchObject({ winner: 'Bob', count: 0.2, title: 'Podcaster', suffix: 'minutes of voice notes' });
+    expect(a.awards.longest_voice_note).toMatchObject({ winner: 'Bob', count: 13 }); // 12.5 s, rounded
     expect(a.awards.most_gifs).toMatchObject({ winner: 'Bob', count: 1 });
     expect(a.awards.most_edits).toMatchObject({ winner: 'Cat', count: 1 });
     expect(a.awards.most_mentioned).toMatchObject({ winner: 'Me Myself', count: 1 });
