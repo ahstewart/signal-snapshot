@@ -1,4 +1,4 @@
-import { AnalyticsData, User, IndividualStatsData } from './database';
+import type { AnalyticsData, User, IndividualStatsData } from '../core/types';
 import { getUserSummaryByName } from './userSummaries';
 
 // ---------------------------------------------------------------------------

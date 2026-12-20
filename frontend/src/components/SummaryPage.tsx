@@ -1,7 +1,7 @@
 import React from 'react';
 import { useLocation } from 'react-router-dom';
 import { Box, Typography, Paper, CircularProgress, Alert, Grid, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material';
-import { AnalyticsData, User, UserActivity } from '../utils/database';
+import type { AnalyticsData, User, UserActivity } from '../core/types';
 import { PageHeader } from './PageHeader';
 
 interface SummaryPageProps {

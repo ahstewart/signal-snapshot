@@ -1,4 +1,4 @@
-import { AnalyticsData, IndividualStatsData, User } from './database';
+import type { AnalyticsData, IndividualStatsData, User } from '../core/types';
 
 // Helper to escape JSON for embedding in HTML to prevent XSS/breaking scripts
 const escapeScript = (data: any) => {

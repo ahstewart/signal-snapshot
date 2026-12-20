@@ -29,8 +29,9 @@ import {
   useMediaQuery,
   Divider
 } from '@mui/material';
-import { AnalyticsData, loadConversationParticipantIds, loadDatabase, loadIndividualStats, loadUsers, User, IndividualStatsData } from '../../utils/database';
-import { createDashboardHtml } from '../../utils/export';
+import type { Conversation, Filters } from '../../core/types';
+import { tz } from '../../core/time';
+import { exportDashboardHtml } from '../../utils/exportFlow';
 import {
   Dashboard as DashboardIcon,
   Person as PersonIcon,
@@ -43,7 +44,7 @@ import {
 } from '@mui/icons-material';
 
 interface AppLayoutProps {
-  dbBuffer: ArrayBuffer | null;
+  hasData: boolean;
   currentDbName: string;
   onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
   error: string | null;
@@ -51,14 +52,21 @@ interface AppLayoutProps {
   children?: React.ReactNode;
   showWelcome: boolean;
   onCloseWelcome: () => void;
-  originalAnalyticsData?: AnalyticsData | null;
+  /** Conversations offered in the export dialog. */
+  conversations: Conversation[];
+  /** Current period/time-zone filters; the export dialog can override the dates. Null in snapshot mode. */
+  exportFilters: Filters | null;
+  /** Shared period picker, rendered above every page when data is loaded. */
+  filterBar?: React.ReactNode;
   basePath?: string;
 }
+
+const UPLOAD_ACCEPT = '.db,.sqlite,.sqlite3';
 
 const drawerWidth = 240;
 
 const AppLayout: React.FC<AppLayoutProps> = ({
-  dbBuffer,
+  hasData,
   currentDbName,
   onFileChange,
   error,
@@ -66,8 +74,10 @@ const AppLayout: React.FC<AppLayoutProps> = ({
   children,
   showWelcome,
   onCloseWelcome,
-  originalAnalyticsData,
-  basePath = '/app', 
+  conversations,
+  exportFilters,
+  filterBar,
+  basePath = '/app',
 }) => {
   const location = useLocation();
   const theme = useTheme();
@@ -100,6 +110,32 @@ const AppLayout: React.FC<AppLayoutProps> = ({
   };
 
   const isSnapshotMode = basePath !== '/app';
+
+  const handleExport = async () => {
+    if (!exportFilters) return;
+    setExporting(true);
+    setExportProgress(0);
+    setExportStatus('Analyzing…');
+    try {
+      const z = tz(exportFilters.timeZone);
+      const filters: Filters = {
+        ...exportFilters,
+        ...(exportStartDate ? { startMs: z.startOfDay(exportStartDate) } : {}),
+        ...(exportEndDate ? { endMs: z.endOfDay(exportEndDate) } : {}),
+        conversationIds: exportSelectedConvo ? [exportSelectedConvo] : undefined,
+      };
+      const fileBase = (currentDbName || 'signal-export').replace(/\.[^.]+$/, '');
+      await exportDashboardHtml(filters, fileBase, (pct, status) => {
+        setExportProgress(pct);
+        setExportStatus(status);
+      });
+      setExportOpen(false);
+    } catch (err) {
+      setExportStatus(`Export failed: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const menuItems = [
     ...(isSnapshotMode ? [] : [{ text: 'Summary', icon: <SummarizeIcon />, path: `${basePath}/summary` }]),
@@ -141,7 +177,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
               '&:hover': { textDecoration: 'none', cursor: 'pointer', opacity: 0.9 }
             }}
           >
-            Signal Snapshot {isSnapshotMode && isMobile ? '2025' : isSnapshotMode ? '2025' : ''}
+            Signal Snapshot {isSnapshotMode ? '2025' : ''}
           </Typography>
           <Box sx={{ flexGrow: 1 }} />
 
@@ -150,7 +186,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
               <IconButton color="inherit" onClick={handleWelcomeOpen} aria-label="About Signal Snapshot" sx={{ mr: 1 }}>
                 <HelpOutlineIcon />
               </IconButton>
-              {!isMobile && dbBuffer && (
+              {!isMobile && hasData && (
                 <>
                   <Tooltip title={currentDbName}>
                     <Typography
@@ -173,7 +209,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
 
                   <input
                     type="file"
-                    accept=".db,.sqlite,.sqlite3"
+                    accept={UPLOAD_ACCEPT}
                     onChange={onFileChange}
                     style={{ display: 'none' }}
                     id="change-db-input"
@@ -264,7 +300,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
                   <MenuItem value="">
                     <em>All Conversations</em>
                   </MenuItem>
-                  {(originalAnalyticsData?.all_conversations || []).map((c: any) => (
+                  {conversations.map((c) => (
                     <MenuItem key={c.id} value={c.id}>
                       <ListItemText primary={c.name} />
                     </MenuItem>
@@ -282,150 +318,12 @@ const AppLayout: React.FC<AppLayoutProps> = ({
                       <Typography variant="caption" color="text.secondary">{exportStatus}</Typography>
                   </Box>
               )}
+              {!exporting && exportStatus.startsWith('Export failed') && <Alert severity="error">{exportStatus}</Alert>}
             </Box>
           </DialogContent>
           <DialogActions>
             <Button onClick={() => setExportOpen(false)} disabled={exporting}>Cancel</Button>
-            <Button onClick={async () => {
-              if (!dbBuffer) return;
-              setExporting(true);
-              setExportProgress(0);
-              setExportStatus('Analyzing database...');
-              
-              try {
-                const dateRange: any = {};
-                if (exportStartDate) { const d = new Date(exportStartDate); d.setHours(0,0,0,0); dateRange.startMs = d.getTime(); }
-                if (exportEndDate) { const d = new Date(exportEndDate); d.setHours(23,59,59,999); dateRange.endMs = d.getTime(); }
-                
-                const convFilter = exportSelectedConvo ? [exportSelectedConvo] : undefined;
-                
-                const analytics = await loadDatabase(
-                    dbBuffer, 
-                    undefined, 
-                    convFilter, 
-                    Object.keys(dateRange).length ? dateRange : undefined, 
-                    (p: number, m: string) => {
-                        setExportProgress(Math.floor(p * 0.5));
-                        setExportStatus(m);
-                    }
-                );
-                
-                if (exportSelectedConvo) {
-                    analytics.all_conversations = analytics.all_conversations.filter(c => c.id === exportSelectedConvo);
-                    
-                    if (analytics.top_conversations) {
-                        analytics.top_conversations = analytics.top_conversations.filter(c =>
-                            analytics.all_conversations.some(ac => ac.name === c.name)
-                        );
-                    }
-
-                    const totalMembersFiltered = analytics.all_conversations.reduce((sum, c) => sum + (c.memberCount || 0), 0);
-                    const totalMessagesFiltered = Object.values(analytics.message_counts?.by_day || {}).reduce((sum, v) => sum + (v || 0), 0);
-                    const dayCount = Object.keys(analytics.message_counts?.by_day || {}).length;
-                    analytics.kpis = {
-                      ...analytics.kpis,
-                      total_messages: totalMessagesFiltered,
-                      total_conversations: analytics.all_conversations.length,
-                      avg_messages_per_day: dayCount ? Math.round(totalMessagesFiltered / dayCount) : 0,
-                      total_members: totalMembersFiltered,
-                    };
-                }
-
-                setExportStatus('Loading users...');
-                const allUsers = await loadUsers(dbBuffer, undefined);
-
-                let usersToExport: User[] = [];
-                if (exportSelectedConvo) {
-                    setExportStatus('Finding conversation participants...');
-                    const participantIds = await loadConversationParticipantIds(
-                      dbBuffer,
-                      undefined,
-                      convFilter,
-                      Object.keys(dateRange).length ? dateRange : undefined,
-                      undefined
-                    );
-
-                    const byAnyId = new Map<string, User>();
-                    allUsers.forEach((u: User) => {
-                      byAnyId.set(u.id, u);
-                      if (u.fromId) byAnyId.set(u.fromId, u);
-                    });
-
-                    const seenIds = new Set<string>();
-                    usersToExport = participantIds
-                      .map((id: string) => byAnyId.get(id) || ({ id, name: id } as User))
-                      .filter((u: User) => {
-                        if (seenIds.has(u.id)) return false;
-                        seenIds.add(u.id);
-                        return true;
-                      })
-                      .sort((a: User, b: User) => a.name.localeCompare(b.name));
-                } else {
-                    const topUserNames = new Set(analytics.topUsersByMessageCount?.map(u => u.name) || []);
-                    const topReactors = new Set(analytics.topUsersByReactionCount?.map(u => u.name) || []);
-                    usersToExport = allUsers
-                        .filter((u: User) => topUserNames.has(u.name) || topReactors.has(u.name))
-                        .slice(0, 50);
-                }
-
-                const individualStatsMap: Record<string, IndividualStatsData> = {};
-
-                if (usersToExport.length > 0) {
-                    setExportStatus(`Generating stats for ${usersToExport.length} users...`);
-                    
-                    for (let i = 0; i <usersToExport.length; i++) {
-                        const user = usersToExport[i];
-
-                        const progress = 50 + Math.floor((i / usersToExport.length) * 40);
-                        setExportProgress(progress);
-                        setExportStatus(`Analyzing user: ${user.name}`);
-                        
-                        try {
-                            const stats = await loadIndividualStats(
-                              dbBuffer,
-                              undefined,
-                              user.id,
-                              undefined,
-                              {
-                                conversationIds: convFilter,
-                                dateRange: Object.keys(dateRange).length ? dateRange : undefined,
-                              }
-                            );
-                            individualStatsMap[user.id] = stats;
-                        } catch (e) {
-                            console.warn(`Skipping stats for user ${user.name}`, e);
-                        }
-                    }
-                }
-
-                setExportProgress(95);
-                setExportStatus('Creating HTML file...');
-
-                try {
-                  const html = createDashboardHtml(analytics, individualStatsMap, usersToExport);
-                  
-                  const blob = new Blob([html], { type: 'text/html' });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a');
-                  a.href = url;
-                  const baseName = (currentDbName || 'signal-export').replace(/\.[^.]+$/, '');
-                  a.download = `${baseName}-analytics.html`;
-                  document.body.appendChild(a);
-                  a.click();
-                  document.body.removeChild(a);
-                  URL.revokeObjectURL(url);
-                } catch (e) {
-                  console.error('Failed to create export file', e);
-                }
-                setExportOpen(false);
-              } catch (err) {
-                console.error('Export failed', err);
-              } finally {
-                setExporting(false);
-                setExportProgress(0);
-                setExportStatus('');
-              }
-            }} variant="contained" disabled={exporting}>Export</Button>
+            <Button onClick={handleExport} variant="contained" disabled={exporting}>Export</Button>
           </DialogActions>
         </Dialog>
       )}
@@ -506,7 +404,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
                   component={Link} 
                   to={item.path} 
                   selected={isActive} 
-                  disabled={!dbBuffer && !isSnapshotMode} 
+                  disabled={!hasData && !isSnapshotMode} 
                   onClick={() => isMobile && setMobileDrawerOpen(false)}
                   sx={isActive ? { backgroundColor: '#e3ecf7', fontWeight: 600 } : {}}
                 >
@@ -516,7 +414,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
               </ListItem>
              );
           })}
-          {isMobile && dbBuffer && !isSnapshotMode && (
+          {isMobile && hasData && !isSnapshotMode && (
             <>
               <Divider sx={{ my: 1 }} />
               <ListItem disablePadding>
@@ -564,7 +462,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
       >
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         
-        {!dbBuffer && !loading && !isSnapshotMode && (
+        {!hasData && !loading && !isSnapshotMode && (
           <Box sx={{ textAlign: 'center', mt: { xs: 5, md: 10 } }}>
              <Button 
                variant="contained" 
@@ -578,10 +476,11 @@ const AppLayout: React.FC<AppLayoutProps> = ({
              >
                 Upload Your Signal Data
              </Button>
-             <input type="file" id="db-upload" accept=".db,.sqlite,.sqlite3" style={{ display: 'none' }} onChange={onFileChange} />
+             <input type="file" id="db-upload" accept={UPLOAD_ACCEPT} style={{ display: 'none' }} onChange={onFileChange} />
           </Box>
         )}
 
+        {!isSnapshotMode && filterBar}
         {children || <Outlet />}
         
         {!isSnapshotMode && (

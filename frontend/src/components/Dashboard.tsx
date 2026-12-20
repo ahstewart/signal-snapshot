@@ -31,7 +31,7 @@ import {
 import { Autocomplete, TextField } from '@mui/material';
 import { AutoAwesome as AutoAwesomeIcon } from '@mui/icons-material';
 
-import { AnalyticsData, Conversation, User, EmotionUserData } from '../utils/database';
+import type { AnalyticsData, Award, Conversation, EmotionUserData } from '../core/types';
 
 // --- Internal Components ---
 
@@ -66,20 +66,19 @@ interface DashboardProps {
   data: AnalyticsData | null;
   loading: boolean;
   error: string | null;
+  /** Conversations offered in the picker (group chats). */
+  conversations: Conversation[];
   selectedConversationIds: string[];
   onConversationSelect: (ids: string[]) => void;
-  users: User[];
-  selectedUser: string;
-  onUserSelect: (user: string) => void;
 }
 
 const Dashboard: React.FC<DashboardProps> = ({ 
   data, 
   loading, 
   error, 
-  selectedConversationIds, 
+  conversations,
+  selectedConversationIds,
   onConversationSelect,
-  users,
 }: DashboardProps) => {
   const location = useLocation();
   const isSnapshotMode = location.pathname.startsWith('/s/');
@@ -98,18 +97,6 @@ const Dashboard: React.FC<DashboardProps> = ({
     return `${hour}:00`;
   }
 
-  const userNameMap = React.useMemo(() => {
-    const map: Record<string, string> = {};
-    users.forEach(user => {
-      map[user.id] = user.name;
-    });
-    return map;
-  }, [users]);
-
-  const getUserName = (id: string): string => {
-    return userNameMap[id] || id;
-  };
-  
   const analyticsData = data;
 
   if (loading) {
@@ -185,7 +172,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         </Typography>
         
         <Typography variant="caption" sx={{ display: 'block', mt: 2, color: 'text.secondary', fontStyle: 'italic' }}>
-          Generated privately on your device using the DistilBART model.
+          Included with this snapshot.
         </Typography>
       </Paper>
     );
@@ -205,7 +192,7 @@ const Dashboard: React.FC<DashboardProps> = ({
   function renderKpiSummary() {
     let totalMembers = 0;
     if (selectedConversationIds.length === 1) {
-      const selectedConvo = analyticsData?.all_conversations.find(c => c.id === selectedConversationIds[0]);
+      const selectedConvo = analyticsData?.all_conversations.find((c: Conversation) => c.id === selectedConversationIds[0]);
       totalMembers = selectedConvo?.memberCount || 0;
     } else {
       totalMembers = analyticsData?.kpis.total_members || 0;
@@ -248,23 +235,23 @@ const Dashboard: React.FC<DashboardProps> = ({
   }
 
   function renderHourlyChart() {
-    // Transform UTC hours to Pacific Time (UTC-7)
-    let pacificData: { hour: number; count: number }[] = [];
-    
-    if (analyticsData?.message_counts?.by_hour) {
-      const utcData = analyticsData.message_counts.by_hour;
+    // Engine output is bucketed in the viewer's time zone (meta.hourBuckets === 'local').
+    // The legacy static snapshot stored UTC hours and was displayed in Pacific time (UTC-7).
+    const isLocal = analyticsData?.meta?.hourBuckets === 'local';
+    const zoneLabel = isLocal ? analyticsData?.meta?.timeZone ?? '' : 'Pacific Time';
+    const hourly: { hour: number; count: number }[] = [];
+    const byHour = analyticsData?.message_counts?.by_hour;
+    if (byHour) {
       for (let h = 0; h < 24; h++) {
-        // Pacific Hour 'h' corresponds to UTC Hour '(h + 7)' (wrapping around 24)
-        const utcHour = (h + 7) % 24;
-        const utcKey = utcHour.toString().padStart(2, '0');
-        const count = utcData[utcKey] || 0;
-        pacificData.push({ hour: h, count });
+        const key = (isLocal ? h : (h + 7) % 24).toString().padStart(2, '0');
+        hourly.push({ hour: h, count: byHour[key] || 0 });
       }
     }
+    const pacificData = hourly;
 
     return (
       <Paper sx={{ p: { xs: 2, sm: 5 }, height: { xs: 300, md: 400 }, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-        <Typography variant="h6" gutterBottom sx={{ fontSize: { xs: '1rem', md: '1.25rem' } }}>Average Hourly Activity (Pacific Time)</Typography>
+        <Typography variant="h6" gutterBottom sx={{ fontSize: { xs: '1rem', md: '1.25rem' } }}>Messages by Hour of Day ({zoneLabel})</Typography>
         <Box sx={{ flexGrow: 1, minHeight: 0, width: '100%' }}>
         {pacificData.length > 0 ? (
           <ResponsiveContainer width="100%" height="100%">
@@ -278,7 +265,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                 tick={{ fontSize: tickFontSize }}
               />
               <YAxis width={40} tick={{ fontSize: tickFontSize }} />
-              <Tooltip labelFormatter={(v) => `${formatHour(v)} PT`} />
+              <Tooltip labelFormatter={(v) => formatHour(v)} />
               <Line type="monotone" dataKey="count" stroke="#8884d8" strokeWidth={2} />
             </LineChart>
           </ResponsiveContainer>
@@ -326,7 +313,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     );
   }
 
-  function renderAwardCard(title: string, award: { winner: string | null; count: number }, suffix: string = "", tooltip: string = "", perDayRate?: number) {
+  function renderAwardCard(title: string, award: Award, suffix: string = "", tooltip: string = "", perDayRate?: number) {
     return (
       <Grid item xs={12} sm={4} key={title}>
         <Paper sx={{ p: { xs: 1.5, md: 2 }, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', boxSizing: 'border-box' }}>
@@ -381,7 +368,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                   color: 'primary.main'
                 }}
               >
-                {getUserName(award.winner)}
+                {award.winner}
               </Typography>
               <Typography variant="h6" component="div" sx={{ fontWeight: 'medium', color: 'text.secondary', fontSize: '1rem' }}>
                 {award.count.toLocaleString()} {suffix && <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 0.5 }}>{suffix}</Typography>}
@@ -405,8 +392,8 @@ const Dashboard: React.FC<DashboardProps> = ({
   function renderAwards() {
     if (!analyticsData?.awards) return null;
 
-    const totalDays = analyticsData?.message_counts?.by_day 
-      ? Object.keys(analyticsData.message_counts.by_day).length 
+    const totalDays = analyticsData?.message_counts?.by_day
+      ? Math.max(1, Object.keys(analyticsData.message_counts.by_day).length)
       : 1;
 
     const awardsWithPerDayRate = new Set([
@@ -418,7 +405,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       'most_media_sent'
     ]);
 
-    const awardDisplayTitles: Record<keyof typeof analyticsData.awards, string> = {
+    const legacyAwardTitles: Record<string, string> = {
       most_messages_sent: "Most Messages Sent",
       most_reactions_given: "Most Reactions Given",
       most_reactions_received: "Most Reactions Received",
@@ -437,7 +424,7 @@ const Dashboard: React.FC<DashboardProps> = ({
       putting_from_the_rough: "Putting From the Rough",
     };
 
-    const awardSuffixes: Record<keyof typeof analyticsData.awards, string> = {
+    const legacyAwardSuffixes: Record<string, string> = {
         most_messages_sent: "messages",
         most_reactions_given: "reactions",
         most_reactions_received: "received",
@@ -456,7 +443,7 @@ const Dashboard: React.FC<DashboardProps> = ({
         putting_from_the_rough: "messages containing 'balls'",
     };
 
-    const awardTooltips: Record<keyof typeof analyticsData.awards, string> = {
+    const legacyAwardTooltips: Record<string, string> = {
       most_messages_sent: "Total count of messages sent.",
       most_reactions_given: "Total count of reaction emojis added to others' messages.",
       most_reactions_received: "Total count of reaction emojis received on their messages.",
@@ -492,16 +479,17 @@ const Dashboard: React.FC<DashboardProps> = ({
          </Typography>
         <Grid container spacing={3}>
           {Object.entries(analyticsData.awards).map(([key, award]) => {
-            const awardData = award as { winner: string | null; count: number };
+            const awardData = award as Award;
             const perDayRate = awardsWithPerDayRate.has(key) && totalDays > 0
               ? awardData.count / totalDays
               : undefined;
             
+            // Engine awards carry their own title/suffix/description; the maps cover the legacy snapshot.
             return renderAwardCard(
-              awardDisplayTitles[key as keyof typeof analyticsData.awards] || key,
+              awardData.title ?? legacyAwardTitles[key] ?? key,
               awardData,
-              awardSuffixes[key as keyof typeof analyticsData.awards] || "",
-              awardTooltips[key as keyof typeof analyticsData.awards] || "",
+              awardData.suffix ?? legacyAwardSuffixes[key] ?? "",
+              awardData.description ?? legacyAwardTooltips[key] ?? "",
               perDayRate
             );
           })}
@@ -560,16 +548,16 @@ const Dashboard: React.FC<DashboardProps> = ({
     <Box sx={{ p: { xs: 2, md: 4 }, overflowX: 'hidden', width: '100%', boxSizing: 'border-box' }}>
       <PageHeader 
         title={isSnapshotMode ? "🍆 Absolute Units 🍆 Year in Review" : "Group Chat Analytics"}
-        subtitle={isSnapshotMode ? "" : "Select a group chat to analyze."}
+        subtitle={isSnapshotMode ? "" : "Showing all conversations. Pick a group chat to focus on it."}
       >
-        {!isSnapshotMode && analyticsData?.all_conversations && (
+        {!isSnapshotMode && (
           <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, width: '100%', mt: { xs: 1, md: 2 } }}>
             <Autocomplete
               fullWidth
-              options={analyticsData.all_conversations.map((convo: Conversation) => convo.id)}
+              options={conversations.map((convo: Conversation) => convo.id)}
               getOptionLabel={(id) => {
-                const conversation = analyticsData.all_conversations.find((c: Conversation) => c.id === id);
-                return conversation?.name || id;
+                const conversation = conversations.find((c: Conversation) => c.id === id);
+                return conversation ? `${conversation.name} (${(conversation.messageCount ?? 0).toLocaleString()})` : id;
               }}
               value={selectedConversationIds[0] || null}
               onChange={handleConversationChange}

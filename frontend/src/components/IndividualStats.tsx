@@ -12,7 +12,7 @@ import {
   Autocomplete,
   TextField,
 } from '@mui/material';
-import { User as DbUser } from '../utils/database';
+import type { User as DbUser } from '../core/types';
 import { PageHeader } from './PageHeader';
 
 interface User {
