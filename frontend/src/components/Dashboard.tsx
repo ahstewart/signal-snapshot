@@ -378,7 +378,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                 {award.winner}
               </Typography>
               <Typography variant="h6" component="div" sx={{ fontWeight: 'medium', color: 'text.secondary', fontSize: '1rem' }}>
-                {award.count.toLocaleString()} {suffix && <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 0.5 }}>{suffix}</Typography>}
+                {award.count.toLocaleString()}{suffix && <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: suffix.startsWith('%') ? 0 : 0.5 }}>{suffix}</Typography>}
               </Typography>
               {perDayRate !== undefined && (
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontSize: '0.875rem' }}>

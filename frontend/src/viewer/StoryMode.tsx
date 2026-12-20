@@ -4,6 +4,7 @@ import { Image as ImageIcon } from '@mui/icons-material';
 import type { SnapshotBundle } from '../core/snapshot/types';
 import { fmtDay, fmtHour, fmtNum, fmtRange, GRADIENTS } from './format';
 import { saveCardImage } from './shareCard';
+import { awardAmount } from '../utils/awardText';
 import { busiestMonth, conversationPairs, fmtMonth, fmtShortMonth, longestSilence, longestStreak, monthlyMvps } from './insights';
 
 /** A story card as plain data, so the same card renders on screen and as a PNG share image. */
@@ -146,7 +147,7 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
       key: `award-${key}`,
       label: `🏆 ${award.title ?? key}`,
       big: award.winner,
-      lines: [`${fmtNum(award.count)} ${award.suffix ?? ''}`.trim()],
+      lines: [awardAmount(award.count, award.suffix)],
       note: award.description,
     });
   }

@@ -375,8 +375,12 @@ It only needs a **sources table and a dedupe upsert**, so plan it into Phase 2.
       time, adaptive units), Double Texter / The Monologue, Never Misses (reaction hit rate), Podcaster by
       minutes + Filibuster (longest voice note), The Pollster; Monthly MVPs story card; per-Wrapped award
       renaming (`awardOverrides`: title and description).
-- [ ] Next award ideas: Comeback Kid, Most Consistent, Tough Crowd, Quick Draw, One-Trick Pony,
-      Interrogator, CAPS LOCK, Laugh Track, Evidence Destroyer, Link Dumper.
+- [x] Awards batch 3 (2026-12-20): Comeback Kid (counts only days the chat was active, so gaps in the
+      data don't count), Old Reliable, Tough Crowd, Quick Draw, One-Trick Pony, Self-Reactor,
+      The Interrogator, CAPS LOCK, Laugh Track, Evidence Destroyer, Link Dumper, On the Clock.
+      Builder gets Tick all / Untick all (about 40 awards now).
+- [ ] Award ideas not built: Mutual Admiration Society (pair award), longest "hahaha", top link domains
+      (opt-in), calls/pins/Rage Quitter (Desktop DB only).
 - [ ] Remaining §4.4 metrics: median reply latency, link domains, calls/pins/polls from the Desktop DB,
       year-over-year comparison.
 - [ ] PWA/offline; opt-in OPFS persistence.

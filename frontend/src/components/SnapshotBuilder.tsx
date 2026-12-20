@@ -23,6 +23,7 @@ import type { BuiltSnapshot, SnapshotOptions } from '../core/snapshot/build';
 import { encodeSnapshotFile, encryptSnapshot, newSnapshotId } from '../core/snapshot/codec';
 import type { Award, Conversation, CustomAwardDef, Filters, User } from '../core/types';
 import { SnapshotView } from '../viewer/SnapshotViewer';
+import { awardAmount } from '../utils/awardText';
 import { getAnalyticsClient } from '../worker/client';
 import { PageHeader } from './PageHeader';
 
@@ -302,6 +303,18 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
               Untick awards you don't want, and rename any of them for your group (type over the name). Add your group's in-jokes as
               custom awards: count messages containing words, or reactions given/received with certain emojis.
             </Typography>
+            <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
+              <Typography variant="body2" color="text.secondary">
+                {Object.keys(awards).filter((k) => !settings.disabledAwards.includes(k)).length} of {Object.keys(awards).length} included. Each one
+                becomes a story card.
+              </Typography>
+              <Button size="small" onClick={() => set('disabledAwards', [])}>
+                Tick all
+              </Button>
+              <Button size="small" onClick={() => set('disabledAwards', Object.keys(awards))}>
+                Untick all
+              </Button>
+            </Stack>
             <Grid container columnSpacing={2}>
               {Object.entries(awards).map(([key, a]) => {
                 const included = !settings.disabledAwards.includes(key);
@@ -334,7 +347,7 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
                           />
                         )}
                         <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-                          <b>{a.winner}</b> · {a.count.toLocaleString()} {a.suffix ?? ''}
+                          <b>{a.winner}</b> · {awardAmount(a.count, a.suffix)}
                         </Typography>
                         {!custom && included && showDesc && (
                           <TextField

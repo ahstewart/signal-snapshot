@@ -141,13 +141,15 @@ interface ReactionRow {
   emoji: string;
   author: string;
   messageId: string;
+  /** ms from the message being sent to the reaction. */
+  latency: number;
 }
 
 function loadReactions(db: Database, f: Filters): ReactionRow[] {
   const s = reactionScope(f);
   return all<ReactionRow>(
     db,
-    `SELECT r.reactor_id AS reactor, r.emoji, m.author_id AS author, r.message_id AS messageId
+    `SELECT r.reactor_id AS reactor, r.emoji, m.author_id AS author, r.message_id AS messageId, r.reacted_at - m.sent_at AS latency
      FROM reaction r JOIN message m ON m.id = r.message_id
      WHERE ${s.sql}`,
     s.params,
@@ -249,6 +251,18 @@ export const AWARD_DEFS: Record<string, AwardDef> = {
   left_on_read: { title: 'Leaves You on Read', suffix: '(median reply time)', description: 'Slowest typical reply when someone else had just written' },
   double_texter: { title: 'Double Texter', suffix: 'runs of 5+ messages in a row', description: 'Most often sent 5 or more messages in a row with nobody else answering' },
   longest_monologue: { title: 'The Monologue', suffix: 'messages in a row', description: 'Longest run of messages with nobody else getting a word in' },
+  comeback_kid: { title: 'Comeback Kid', suffix: 'days of chat missed, then came back', description: 'Longest disappearance (counting only days the chat was active) before returning' },
+  most_consistent: { title: 'Old Reliable', suffix: 'days with at least one message', description: 'Showed up on the most different days' },
+  tough_crowd: { title: 'Tough Crowd', suffix: 'reactions given per reaction received', description: 'Gets plenty of reactions, gives few back' },
+  quick_draw: { title: 'Quick Draw', suffix: '(median time to react)', description: "Reacts to other people's messages the fastest" },
+  one_trick_pony: { title: 'One-Trick Pony', suffix: '% of their reactions', description: 'Uses the same reaction emoji for almost everything' },
+  self_reactor: { title: 'Self-Reactor', suffix: 'reactions to their own messages', description: 'Reacted to their own messages the most' },
+  interrogator: { title: 'The Interrogator', suffix: 'questions asked', description: 'Sent the most messages with a question mark' },
+  caps_lock: { title: 'CAPS LOCK', suffix: 'all-caps messages', description: 'SENT THE MOST MESSAGES IN ALL CAPS' },
+  laugh_track: { title: 'Laugh Track', suffix: 'laughs typed', description: 'Typed the most "haha", "lol", "lmao", 😂 and friends' },
+  evidence_destroyer: { title: 'Evidence Destroyer', suffix: 'messages deleted', description: 'Deleted the most messages after sending them' },
+  link_dumper: { title: 'Link Dumper', suffix: 'links shared', description: 'Shared the most links' },
+  on_the_clock: { title: 'On the Clock', suffix: '% of messages during work hours', description: 'Highest share of messages sent 9 to 5 on weekdays' },
   never_misses: { title: 'Never Misses', suffix: '% of their messages got a reaction', description: 'Highest share of messages that got at least one reaction from someone else' },
   most_gifs: { title: 'GIF Lord', suffix: 'GIFs', description: 'Sent the most GIFs' },
   most_stickers: { title: 'Sticker Fiend', suffix: 'stickers', description: 'Sent the most stickers' },
@@ -361,22 +375,159 @@ function conversationFlowAwards(
   const minReplies = Math.max(5, Math.floor(minMsgs / 2));
   const medians = [...latencies.entries()].filter(([, l]) => l.length >= minReplies).map(([id, l]) => [id, median(l)] as [string, number]);
   // Reply times: shown in whichever unit suits the winner (seconds, minutes or hours).
-  const timed = (key: string, pickLowest: boolean) => {
-    if (!medians.length) return;
-    const winner = Math.abs(medians.reduce((best, m) => ((pickLowest ? m[1] < best[1] : m[1] > best[1]) ? m : best))[1]);
-    const [div, unit] = winner < 120 ? [1, 'seconds'] : winner < 7200 ? [60, 'minutes'] : [3600, 'hours'];
-    const d = AWARD_DEFS[key];
-    set(
-      key,
-      medians.map(([id, v]) => [id, div === 1 ? Math.max(1, Math.round(v)) : round(v / div, 1)] as [string, number]),
-      pickLowest,
-      { ...d, suffix: `${unit} (median reply time)` },
-    );
-  };
-  timed('speed_demon', true);
-  if (medians.length >= 3) timed('left_on_read', false);
+  timedAward('speed_demon', medians, true, '(median reply time)', set);
+  if (medians.length >= 3) timedAward('left_on_read', medians, false, '(median reply time)', set);
   set('double_texter', [...runs.entries()]);
   set('longest_monologue', [...longest.entries()].filter(([, n]) => n >= 5));
+}
+
+/** Duration in whichever unit suits the winner. */
+function timedAward(
+  key: string,
+  entries: [string, number][],
+  pickLowest: boolean,
+  suffix: string,
+  set: (key: string, entries: [string, number][], pickLowest?: boolean, def?: AwardDef) => void,
+) {
+  if (!entries.length) return;
+  const winner = entries.reduce((best, m) => ((pickLowest ? m[1] < best[1] : m[1] > best[1]) ? m : best))[1];
+  const [div, unit] = winner < 120 ? [1, 'seconds'] : winner < 7200 ? [60, 'minutes'] : [3600, 'hours'];
+  set(
+    key,
+    entries.map(([id, v]) => [id, div === 1 ? Math.max(1, Math.round(v)) : round(v / div, 1)] as [string, number]),
+    pickLowest,
+    { ...AWARD_DEFS[key], suffix: `${unit} ${suffix}` },
+  );
+}
+
+const LAUGH_RE = /\b(?:a?(?:ha){2,}h?|(?:he){2,}|lo+l+|lmf?a+o+|rofl)\b|😂|🤣|💀/giu;
+const LINK_RE = /https?:\/\/|\bwww\./i;
+
+/** Habits: presence, reaction style, and how people write. Text is scanned here; only counts leave. */
+function habitAwards(
+  db: Database,
+  f: Filters,
+  stats: AuthorStats[],
+  reactions: ReactionRow[],
+  minMsgs: number,
+  names: Record<string, string>,
+  set: (key: string, entries: [string, number][], pickLowest?: boolean, def?: AwardDef) => void,
+) {
+  const s = messageScope(f);
+  const active = new Set(stats.filter((x) => x.n >= minMsgs).map((x) => x.id));
+
+  // Presence: days with a message, and the longest run of active chat days someone sat out.
+  const dayRows = all<{ id: string; d: string }>(
+    db,
+    `SELECT DISTINCT m.author_id AS id, local_day(m.sent_at, ?) AS d FROM message m WHERE ${s.sql} ORDER BY d`,
+    [f.timeZone, ...s.params],
+  );
+  const chatDays = [...new Set(dayRows.map((r) => r.d))].sort();
+  const dayIdx = new Map(chatDays.map((d, i) => [d, i]));
+  const daysBy = new Map<string, number[]>();
+  for (const r of dayRows) (daysBy.get(r.id) ?? daysBy.set(r.id, []).get(r.id)!).push(dayIdx.get(r.d)!);
+  set('most_consistent', [...daysBy.entries()].map(([id, d]) => [id, d.length] as [string, number]));
+  set(
+    'comeback_kid',
+    [...daysBy.entries()]
+      .map(([id, d]) => {
+        let missed = 0;
+        for (let i = 1; i < d.length; i++) missed = Math.max(missed, d[i] - d[i - 1] - 1);
+        return [id, missed] as [string, number];
+      })
+      .filter(([, missed]) => missed >= 7),
+  );
+
+  // Reaction style.
+  const given = new Map<string, number>();
+  const received = new Map<string, number>();
+  const self = new Map<string, number>();
+  const emojiBy = new Map<string, Map<string, number>>();
+  const speed = new Map<string, number[]>();
+  for (const r of reactions) {
+    given.set(r.reactor, (given.get(r.reactor) ?? 0) + 1);
+    const e = emojiBy.get(r.reactor) ?? emojiBy.set(r.reactor, new Map()).get(r.reactor)!;
+    const k = emojiKey(r.emoji);
+    e.set(k, (e.get(k) ?? 0) + 1);
+    if (r.author === r.reactor) self.set(r.reactor, (self.get(r.reactor) ?? 0) + 1);
+    else {
+      received.set(r.author, (received.get(r.author) ?? 0) + 1);
+      (speed.get(r.reactor) ?? speed.set(r.reactor, []).get(r.reactor)!).push(Math.max(0, r.latency) / 1000);
+    }
+  }
+  const minReacts = Math.max(5, Math.floor(minMsgs / 2));
+  set(
+    'tough_crowd',
+    [...received.entries()].filter(([id, n]) => n >= minReacts * 2 && active.has(id)).map(([id, n]) => [id, round((given.get(id) ?? 0) / n, 2)] as [string, number]),
+    true,
+  );
+  timedAward(
+    'quick_draw',
+    [...speed.entries()].filter(([, l]) => l.length >= minReacts).map(([id, l]) => [id, median(l)] as [string, number]),
+    true,
+    '(median time to react)',
+    set,
+  );
+  const tricks = [...emojiBy.entries()]
+    .filter(([id]) => (given.get(id) ?? 0) >= minReacts * 2)
+    .map(([id, e]) => {
+      const [emoji, n] = [...e.entries()].sort((a, b) => b[1] - a[1])[0];
+      return { id, emoji, share: round((n * 100) / given.get(id)!, 1) };
+    })
+    .sort((a, b) => b.share - a.share || (names[a.id] ?? '').localeCompare(names[b.id] ?? ''));
+  if (tricks.length >= 2 && tricks[0].share >= 50) {
+    set(
+      'one_trick_pony',
+      tricks.map((t) => [t.id, t.share] as [string, number]),
+      false,
+      { ...AWARD_DEFS.one_trick_pony, suffix: `% of their reactions were ${tricks[0].emoji}` },
+    );
+  }
+  set('self_reactor', [...self.entries()]);
+
+  // Writing style: one pass over message text.
+  const questions = new Map<string, number>();
+  const caps = new Map<string, number>();
+  const laughs = new Map<string, number>();
+  const links = new Map<string, number>();
+  const bump = (m: Map<string, number>, k: string, by = 1) => m.set(k, (m.get(k) ?? 0) + by);
+  const stmt = db.prepare(`SELECT m.author_id, m.body FROM message m WHERE ${s.sql} AND m.kind != 'deleted' AND m.body IS NOT NULL AND m.body != ''`);
+  try {
+    stmt.bind(s.params);
+    while (stmt.step()) {
+      const [id, body] = stmt.get() as [string, string];
+      if (body.includes('?')) bump(questions, id);
+      const letters = body.replace(/[^\p{L}]/gu, '');
+      if (letters.length >= 5 && letters === letters.toUpperCase() && letters !== letters.toLowerCase()) bump(caps, id);
+      const l = body.match(LAUGH_RE)?.length ?? 0;
+      if (l) bump(laughs, id, l);
+      if (LINK_RE.test(body)) bump(links, id);
+    }
+  } finally {
+    stmt.free();
+  }
+  set('interrogator', [...questions.entries()]);
+  set('caps_lock', [...caps.entries()]);
+  set('laugh_track', [...laughs.entries()]);
+  set('link_dumper', [...links.entries()]);
+  set(
+    'evidence_destroyer',
+    all<{ id: string; n: number }>(db, `SELECT m.author_id AS id, COUNT(*) AS n FROM message m WHERE ${s.sql} AND m.kind = 'deleted' GROUP BY m.author_id`, s.params).map(
+      (r) => [r.id, r.n] as [string, number],
+    ),
+  );
+  set(
+    'on_the_clock',
+    all<{ id: string; n: number; work: number }>(
+      db,
+      `SELECT m.author_id AS id, COUNT(*) AS n,
+              SUM(local_dow(m.sent_at, ?) BETWEEN 1 AND 5 AND local_hour(m.sent_at, ?) BETWEEN 9 AND 16) AS work
+       FROM message m WHERE ${s.sql} GROUP BY m.author_id`,
+      [f.timeZone, f.timeZone, ...s.params],
+    )
+      .filter((r) => r.n >= minMsgs)
+      .map((r) => [r.id, round((r.work * 100) / r.n, 1)] as [string, number]),
+  );
 }
 
 function computeAwards(
@@ -459,6 +610,7 @@ function computeAwards(
   }
   set('pollster', from((x) => x.polls));
   conversationFlowAwards(db, f, minMsgs, set);
+  habitAwards(db, f, stats, reactions, minMsgs, names, set);
   set(
     'never_misses',
     all<{ id: string; n: number; hit: number }>(
