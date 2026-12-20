@@ -1,37 +1,44 @@
-const USER_SUMMARIES_RAW = `Andrew:
-    Who you is: The weary, sarcastic sage of the Central Valley who uses this group chat to dissociate from his flat-earther coworkers and the general decline of Western civilization.
+const USER_SUMMARIES_RAW = `Allen:
+    Who is you: The dry-witted, exhaustively sarcastic dad of the group who treats every casual conversation like a cross-examination he’s already bored of.
 
-    Why you'll never make it in the big city: You treat the group chat like a hostage situation where we are forced to learn the riveting intricacies of vinyl decal pricing and the chemical composition of PVC signage. You oscillate wildly between "whimsical Nintendo adult" and "spiraling political doomer" with zero transition, and your hypochondria is so specific (e.g., fearing an aneurysm while on the toilet) that its honestly impressive.
+    Why you'll never make it in the big city: You over-explain your failed jokes like you're dictating a legal brief, and your irrational hatred for Donkey Kong is the only thing less impressive than your ability to handle an edible without annoying your entire family.
 
-    Why you'll run this town someday: You are the creative heartbeat of the group, constantly putting genuine effort into making physical props, maps, and elaborate bits just to bring the boys joy. Youre also emotionally intelligent, an incredibly devoted husband to Jenni, and the one person actually trying to keep the friendship alive despite being stuck in Merced.
+    Why you'll run this town someday: You’re the articulate realist who actually puts in the effort to show up (even to the Redlands), and your immediate willingness to apologize when a roast goes too far proves you have more emotional maturity than the rest of the chat combined.
+
+Andrew:
+    Who is you: The weary, sarcastic sage of the Central Valley who uses this group chat to dissociate from his flat-earther coworkers and the general decline of Western civilization.
+
+    Why you'll never make it in the big city: You treat the group chat like a hostage situation where we are forced to learn the riveting intricacies of vinyl decal pricing and the chemical composition of PVC signage. You oscillate wildly between "whimsical Nintendo adult" and "spiraling political doomer" with zero transition, and your hypochondria is so specific (e.g., fearing an aneurysm while on the toilet) that it’s honestly impressive.
+
+    Why you'll run this town someday: You are the creative heartbeat of the group, constantly putting genuine effort into making physical props, maps, and elaborate bits just to bring the boys joy. You’re also emotionally intelligent, an incredibly devoted husband to Jenni, and the one person actually trying to keep the friendship alive despite being stuck in Merced.
 
 Holland Stewart:
-    Who you is: The irony-poisoned lawyer and exhausted father who copes with the collapse of Western civilization by betting on hockey and doing extended bits about JD Vance.
+    Who is you: The irony-poisoned lawyer and exhausted father who copes with the collapse of Western civilization by betting on hockey and doing extended bits about JD Vance.
 
     Why you'll never make it in the big city: You have successfully hidden your actual personality behind twenty layers of "MAGA" roleplay and jokes about "gooning" that are becoming increasingly concerning for a grown man. You somehow manage to make every conversation about the Edmonton Oilers or the Dallas Cowboys (a tragic combination), and your obsession with "crimes of moral turpitude" puns is the most specific form of lawyer brain-rot imaginable.
 
-    Why you'll run this town someday: You are the undisputed heavyweight champion of chat content, consistently delivering the sharpest wit and the absolute best anecdotes. Youre the guy everyone actually wants to hang out with because you can turn a Tuesday night at a dive bar into a premier event, and you genuinely care about your friends beneath the layers of sarcasm.
+    Why you'll run this town someday: You are the undisputed heavyweight champion of chat content, consistently delivering the sharpest wit and the absolute best anecdotes. You’re the guy everyone actually wants to hang out with because you can turn a Tuesday night at a dive bar into a premier event, and you genuinely care about your friends beneath the layers of sarcasm.
 
 Andrew Saghian:
-    Who you is: The aggressively pragmatic, Porsche-obsessed attorney who views every human interaction as a potential transaction or liability.
+    Who is you: The aggressively pragmatic, Porsche-obsessed attorney who views every human interaction as a potential transaction or liability.
 
     Why you'll never make it in the big city: You have the bedside manner of a deposition transcript, treating everything from medical emergencies to dinner plans with a cold, analytical efficiency that borders on sociopathic. You genuinely hate interacting with service workers so much that you actively cheer for their replacement by robots, and your only consistent joy seems to come from depreciating assets and litigation strategies.
 
-    Why you'll run this town someday: You are the group's fiercely loyal fixer who will drop everything to offer professional advice, legal connections, or a reality check when someone is spiraling. Despite your grumpy exterior, you show up for every event, host the boys with generosity, and are weirdly, genuinely supportive when it countseven if you express it by offering to sue someone on their behalf.
+    Why you'll run this town someday: You are the group's fiercely loyal fixer who will drop everything to offer professional advice, legal connections, or a reality check when someone is spiraling. Despite your grumpy exterior, you show up for every event, host the boys with generosity, and are weirdly, genuinely supportive when it counts—even if you express it by offering to sue someone on their behalf.
 
 Matt Nelson: 
     Who is you: The chaotic, globetrotting agent of anarchy who treats the group chat like an experimental testing ground for gaslighting bits and hyper-specific hypothetical scenarios.
 
-    Why you'll never make it in the big city: You have absolutely no filter, whether its sharing detailed anecdotes about European homeless fights, debating the nuances of "gooning vs. edging," or openly admitting to bleaching your asshole. You are also a compulsive liar for the sake of comedy, leading your friends down rabbit holes of pure nonsense just to see if theyll believe you.
+    Why you'll never make it in the big city: You have absolutely no filter, whether it’s sharing detailed anecdotes about European homeless fights, debating the nuances of "gooning vs. edging," or openly admitting to bleaching your asshole. You are also a compulsive liar for the sake of comedy, leading your friends down rabbit holes of pure nonsense just to see if they’ll believe you.
 
-    Why you'll run this town someday: You bring an unmatched, manic energy to the group that keeps things interesting, constantly introducing new topics, bizarre internet finds, and hilarious personal stories from your travels. Youre also surprisingly observant and quick-witted, often being the first to call out someone elses absurdity or deliver a perfectly timed roast.
+    Why you'll run this town someday: You bring an unmatched, manic energy to the group that keeps things interesting, constantly introducing new topics, bizarre internet finds, and hilarious personal stories from your travels. You’re also surprisingly observant and quick-witted, often being the first to call out someone else’s absurdity or deliver a perfectly timed roast.
 
 Austin Fisher:
     Who is you: The wholesome, overly analytical dad who uses geolocation skills like a superpower and treats every group chat interaction like a case study for his personal amusement.
 
     Why you'll never make it in the big city: You have turned doxxing your friends into a love language, spending hours cross-referencing Airbnb listings and sun angles just to tell someone exactly where they are sitting. Your humor is painfully dad-coded, oscillating between genuinely sweet anecdotes about your kids and weirdly specific, data-driven jokes that require a spreadsheet to fully appreciate.
 
-    Why you'll run this town someday:You are the thoughtful, stable core of the group, always remembering birthdays, asking genuine questions about people's lives, and bringing a warm, grounding presence to the chaos. Despite your terrifying surveillance skills, you use your powers for good (mostly), ensuring everyone feels seenliterally and figuratively.
+    Why you'll run this town someday:You are the thoughtful, stable core of the group, always remembering birthdays, asking genuine questions about people's lives, and bringing a warm, grounding presence to the chaos. Despite your terrifying surveillance skills, you use your powers for good (mostly), ensuring everyone feels seen—literally and figuratively.
 
 Chris Moffitt:
     Who is you: The pedantic, pop-culture-obsessed lawyer who somehow manages to be both the group's "dad" (organizing events, sharing spreadsheets) and its most insufferable grammar police.
@@ -50,7 +57,7 @@ Citizen Toxxie:
 Dan:
     Who is you: The high-energy orthopedic surgeon and off-road adventurer who treats the group chat like a consult room for the world's dumbest medical questions.
 
-    Why you'll never make it in the big city: You abuse punctuation marks like theyre painkillers (!!!!), refer to yourself in the third person as "A Dan," and seem alarmingly willing to risk your medical license to give a friend breast implants for a bit. Your idea of a relaxing vacation involves disappearing into the Mexican desert just to see if Austin can find your corpse.
+    Why you'll never make it in the big city: You abuse punctuation marks like they’re painkillers (!!!!), refer to yourself in the third person as "A Dan," and seem alarmingly willing to risk your medical license to give a friend breast implants for a bit. Your idea of a relaxing vacation involves disappearing into the Mexican desert just to see if Austin can find your corpse.
 
     Why you'll run this town someday: You are the ultimate safety net, genuinely caring about the boys' health (even Denver's imaginary cancer) while being fun enough to entertain their wildest schemes. You bring a contagious, high-energy positivity to the chat that balances out the doom-spiraling of the lawyers.
 
@@ -59,26 +66,26 @@ Denver Rogers:
 
     Why you'll never make it in the big city: You have beaten the words "gooning," "edging," and "cooked" into the ground so hard they are now fossilized in the earth's mantle. Your obsession with "goth muscle mommies" and your confusing, contradictory lore about whether or not you are a virgin constitutes a cry for help that the group has collectively decided to ignore in favor of mocking your "Junior Detective Attorney" delusions.
 
-    Why you'll run this town someday: You are the beating heart (and perhaps other organs) of the chat, bringing a relentless, golden-retriever energy that keeps the conversation moving even when you're just listing Pok mon soccer lineups. You are fearlessly vulnerable, willing to share everything from testicular health scares to dating fumbles, and your genuine affection for "the units" is the glue that holds this circus together.
+    Why you'll run this town someday: You are the beating heart (and perhaps other organs) of the chat, bringing a relentless, golden-retriever energy that keeps the conversation moving even when you're just listing Pokémon soccer lineups. You are fearlessly vulnerable, willing to share everything from testicular health scares to dating fumbles, and your genuine affection for "the units" is the glue that holds this circus together.
 
 Hank:
-    Who is you: The dry-witted pragmatist who balances a career in software with the oddly specific burden of setting up "gooning nests" for elderly relatives.
+    Who is you: A simple pototo farmer with a big secret.
 
-    Why you'll never make it in the big city: You have a pathological, visceral fear of lotion touching door handles that your wife actively weaponizes against you in a prank war you are losing. Your musical takes are bafflinggenuinely comparing Korn to the Beach Boys as "avant-garde"and you have a habit of delegating manual labor (like buying ice) while promising to pay with someone else's money.
+    Why you'll never make it in the big city: Your spuds have the Irish rot, and your secret's like really bad.
 
-    Why you'll run this town someday: You are the reliable backbone of the group's social calendar, tirelessly organizing birthday beach days for Grace and hosting Wings Nights. You also possess a sharp, understated sense of humor that allows you to roast the other members with surgical precision while still being the guy who shows up to help clean a hoarders' house.
+    Why you'll run this town someday: No one makes tots like you quite do, and everyone already knows your secret.
 
 James Davis:
-    Who is you: The chaotic, sleep-deprived teacher and new dad who oscillates wildly between deep political despair and unhinged, juvenile humor involving bodily fluids and Pok mon.
+    Who is you: The chaotic, sleep-deprived teacher and new dad who oscillates wildly between deep political despair and unhinged, juvenile humor involving bodily fluids and Pokémon.
 
-    Why you'll never make it in the big city: You have absolutely no filter, frequently launching into graphic descriptions of your own gastrointestinal distress, "gooning" jokes, or bizarre hypothetical scenarios involving gorillas and sexual acts. Your ability to derail any serious conversation with a "folder" emoji or a reference to "Donkey Kong December" is both impressive and maddening, and you seem to take a perverse joy in trying to get a rise out of the more uptight members of the group.
+    Why you'll never make it in the big city: You have absolutely zero filter, frequently launching into graphic descriptions of your own gastrointestinal distress, "gooning" jokes, or bizarre hypothetical scenarios involving gorillas and sexual acts. Your ability to derail any serious conversation with a "folder" emoji or a reference to "Donkey Kong December" is both impressive and maddening, and you seem to take a perverse joy in trying to get a rise out of the more uptight members of the group.
 
     Why you'll run this town someday: You are genuinely hilarious and surprisingly vulnerable, willing to share your anxieties about fatherhood, your health scares, and your frustrations with the education system in a way that feels real and relatable. You bring a raw, unfiltered energy to the chat that keeps things lively, and beneath the layers of irony and scatological humor, you clearly care deeply about your friends and your family.
 
 Josh Kursky:
-    Who is you: The elusive Pacific Northwest exile who emerges from his rainy cave once a fiscal quarter to prove hes still alive.
+    Who is you: The elusive Pacific Northwest exile who emerges from his rainy cave once a fiscal quarter to prove he’s still alive.
 
-    Why you'll never make it in the big city: You treat the group chat like a distant relative youre avoiding, popping in just long enough to make a Super Troopers reference or talk about minor league hockey mascots before vanishing back into the mist.
+    Why you'll never make it in the big city: You treat the group chat like a distant relative you’re avoiding, popping in just long enough to make a Super Troopers reference or talk about minor league hockey mascots before vanishing back into the mist.
 
     Why you'll run this town someday: You bring a refreshing, chill energy from Seattle, and your rare updates about Auggie being a "beast" are genuinely wholesome and welcomed by the boys.
 
@@ -99,14 +106,14 @@ Nick:
 Scott Moreland:
     Who is you: The functionally adult "Girl Dad" who balances a love for golf and tailgating with a disturbingly deep knowledge of the California tax code.
 
-    Why you'll never make it in the big city: You treat the group chat like a LinkedIn networking event for the Redlands Chamber of Commerce, offering up spare tickets and mechanic recommendations between lectures on mortgage interest deductions. You end almost every sentence with "lol" or a shaka emoji 	0 to mask the fact that you are the only one here who actually reads the terms and conditions.
+    Why you'll never make it in the big city: You treat the group chat like a LinkedIn networking event for the Redlands Chamber of Commerce, offering up spare tickets and mechanic recommendations between lectures on mortgage interest deductions. You end almost every sentence with "lol" or a shaka emoji 🤙 to mask the fact that you are the only one here who actually reads the terms and conditions.
 
     Why you'll run this town someday: You are the ultimate hype man and host, always ready to grill brats in a high school parking lot or offer genuine emotional support when the boys are down. You bring a necessary level of competency and kindness to the group, proving that being a responsible adult doesn't mean you can't be fun.
 
 will hardy:
-    Who is you: The groups "eternal optimist" and hustle-culture grindset king who treats the group chat like a focus group for his business ventures and a debate stage for his relentless defense of billionaires.
+    Who is you: The group’s "eternal optimist" and hustle-culture grindset king who treats the group chat like a focus group for his business ventures and a debate stage for his relentless defense of billionaires.
 
-    Why you'll never make it in the big city: You are the chats pro bono PR crisis manager for Elon Musk, willing to type out multi-point essays rationalizing "awkward gestures" and failed product launches just to play devil's advocate. Your obsession with Section 179 tax deductions for G-Wagons is bordering on a fetish, and you type with the accuracy of a man wearing oven mitts while trying to convince everyone that 2000s emo music is high art.
+    Why you'll never make it in the big city: You are the chat’s pro bono PR crisis manager for Elon Musk, willing to type out multi-point essays rationalizing "awkward gestures" and failed product launches just to play devil's advocate. Your obsession with Section 179 tax deductions for G-Wagons is bordering on a fetish, and you type with the accuracy of a man wearing oven mitts while trying to convince everyone that 2000s emo music is high art.
 
     Why you'll run this town someday: You are genuinely ambitious and hardworking, successfully juggling multiple jobs and expanding a business to help kids while maintaining a "shoot your shot" attitude that is surprisingly inspiring. You bring a necessary, non-cynical energy to the group, always ready to hype up your friends' wins or offer a (slightly capitalist) solution to their problems.
 
@@ -122,7 +129,7 @@ Zack:
 
     Why you'll never make it in the big city: You have the emotional maturity of a TikTok feed, constantly oscillating between heartfelt life updates and unhinged rants about Elon Musk, Mario Kart, and the socioeconomic implications of microwave ownership. Your brain is a melting pot of niche references, from Mortal Engines to Naruto soundtracks, and you somehow manage to make every conversation about your "body pillow" or your deep-seated hatred for Kygo.
 
-    Why you'll run this town someday: You bring a vibrant, nerdy energy to the group, always ready to organize a bracket, host a game night, or offer surprisingly insightful (if slightly chaotic) advice on everything from tax filing to 3D printing. Beneath the layers of irony and shitposting, youre a genuinely supportive friend who celebrates everyones winseven if you do it by threatening to unleash "Nick AI" on them.
+    Why you'll run this town someday: You bring a vibrant, nerdy energy to the group, always ready to organize a bracket, host a game night, or offer surprisingly insightful (if slightly chaotic) advice on everything from tax filing to 3D printing. Beneath the layers of irony and shitposting, you’re a genuinely supportive friend who celebrates everyone’s wins—even if you do it by threatening to unleash "Nick AI" on them.
 
 Ellis Weiner:
     Who is you: The chaotic foodie who balances refined culinary tastes with the sense of humor of a 14-year-old boy.

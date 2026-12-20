@@ -82,7 +82,7 @@ const Dashboard: React.FC<DashboardProps> = ({
   users,
 }: DashboardProps) => {
   const location = useLocation();
-  const isSnapshotMode = location.pathname.startsWith('/snapshot');
+  const isSnapshotMode = location.pathname.startsWith('/s/');
   const theme = useTheme();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const tickFontSize = isMobile ? 10 : 12;
@@ -194,9 +194,9 @@ const Dashboard: React.FC<DashboardProps> = ({
   function renderKpiCard(title: string, value: string | number) {
     return (
       <Grid item xs={12} sm={4}>
-        <Paper sx={{ p: 2, textAlign: 'center', background: 'linear-gradient(135deg, #f4f7fa 70%, #e3ecf7 100%)', boxShadow: 3, borderRadius: 3, border: '1px solid #d6e0ef' }}>
-          <Typography variant="h4" component="div">{value}</Typography>
-          <Typography variant="body1" color="text.secondary">{title}</Typography>
+        <Paper sx={{ p: { xs: 1.5, md: 2 }, textAlign: 'center', background: 'linear-gradient(135deg, #f4f7fa 70%, #e3ecf7 100%)', boxShadow: 3, borderRadius: 3, border: '1px solid #d6e0ef' }}>
+          <Typography variant="h4" component="div" sx={{ fontSize: { xs: '1.75rem', md: '2.125rem' } }}>{value}</Typography>
+          <Typography variant="body1" color="text.secondary" sx={{ fontSize: { xs: '0.875rem', md: '1rem' } }}>{title}</Typography>
         </Paper>
       </Grid>
     );
@@ -212,7 +212,7 @@ const Dashboard: React.FC<DashboardProps> = ({
     }
 
     return (
-      <Grid container spacing={2} sx={{ mb: 4, mt: 1 }}>
+      <Grid container spacing={3} sx={{ mb: 4, mt: 1 }}>
         {renderKpiCard('Total Messages', analyticsData?.kpis.total_messages ?? '...')}
         {renderKpiCard('Total Members', totalMembers)}
         {renderKpiCard('Avg Messages / Day', analyticsData?.kpis.avg_messages_per_day ?? '...')}
@@ -326,10 +326,10 @@ const Dashboard: React.FC<DashboardProps> = ({
     );
   }
 
-  function renderAwardCard(title: string, award: { winner: string | null; count: number }, suffix: string = "", tooltip: string = "") {
+  function renderAwardCard(title: string, award: { winner: string | null; count: number }, suffix: string = "", tooltip: string = "", perDayRate?: number) {
     return (
-      <Grid item xs={12} sm={6} md={4} key={title}>
-        <Paper sx={{ p: 2, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
+      <Grid item xs={12} sm={4} key={title}>
+        <Paper sx={{ p: { xs: 1.5, md: 2 }, height: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', boxSizing: 'border-box' }}>
           <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', mb: 1 }}>
             <MuiTooltip title={tooltip} arrow placement="top" disableHoverListener={isMobile}>
               <Typography 
@@ -386,6 +386,11 @@ const Dashboard: React.FC<DashboardProps> = ({
               <Typography variant="h6" component="div" sx={{ fontWeight: 'medium', color: 'text.secondary', fontSize: '1rem' }}>
                 {award.count.toLocaleString()} {suffix && <Typography component="span" variant="body2" color="text.secondary" sx={{ ml: 0.5 }}>{suffix}</Typography>}
               </Typography>
+              {perDayRate !== undefined && (
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, fontSize: '0.875rem' }}>
+                  ({perDayRate.toFixed(1)} per day)
+                </Typography>
+              )}
             </>
           ) : (
             <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
@@ -400,6 +405,19 @@ const Dashboard: React.FC<DashboardProps> = ({
   function renderAwards() {
     if (!analyticsData?.awards) return null;
 
+    const totalDays = analyticsData?.message_counts?.by_day 
+      ? Object.keys(analyticsData.message_counts.by_day).length 
+      : 1;
+
+    const awardsWithPerDayRate = new Set([
+      'most_messages_sent',
+      'most_reactions_given', 
+      'most_reactions_received',
+      'most_mentions_made',
+      'most_mentioned',
+      'most_media_sent'
+    ]);
+
     const awardDisplayTitles: Record<keyof typeof analyticsData.awards, string> = {
       most_messages_sent: "Most Messages Sent",
       most_reactions_given: "Most Reactions Given",
@@ -413,6 +431,10 @@ const Dashboard: React.FC<DashboardProps> = ({
       hottest_newbie: "Newb of the Year",
       lurker: "The Lurker",
       most_unique_emojis: "The Fuzz",
+      quiet_guy: "Gregorian Monk",
+      emotion_freak: "Stuff It Down, James Brown",
+      gayest: "Gayest",
+      putting_from_the_rough: "Putting From the Rough",
     };
 
     const awardSuffixes: Record<keyof typeof analyticsData.awards, string> = {
@@ -425,9 +447,13 @@ const Dashboard: React.FC<DashboardProps> = ({
         most_night_owl: "%", 
         most_early_bird: "%", 
         longest_avg_message: "chars/msg",
-        hottest_newbie: "messages",
+        hottest_newbie: "messages/day since joining",
         lurker: "reacts/msg",
-        most_unique_emojis: "folder emojis sent"
+        most_unique_emojis: "folder emojis sent",
+        quiet_guy: "messages",
+        emotion_freak: "reaction",
+        gayest: "messages containing 'happy'",
+        putting_from_the_rough: "messages containing 'balls'",
     };
 
     const awardTooltips: Record<keyof typeof analyticsData.awards, string> = {
@@ -442,7 +468,11 @@ const Dashboard: React.FC<DashboardProps> = ({
       longest_avg_message: "Highest average character count per message.",
       hottest_newbie: "Highest message rate by a user who joined in 2025.",
       lurker: "Highest ratio of reactions given to messages sent.",
-      most_unique_emojis: "Highest number of folder emojis used in reactions."
+      most_unique_emojis: "Highest number of folder emojis used in reactions.",
+      quiet_guy: "Least number of messages sent (but not zero).",
+      emotion_freak: "Least number of reactions given (requires at least one message sent).",
+      gayest: "Most messages containing the word 'happy'.",
+      putting_from_the_rough: "Most messages containing the word 'balls'.",
     };
 
     return (
@@ -460,15 +490,21 @@ const Dashboard: React.FC<DashboardProps> = ({
          }}>
             Awards
          </Typography>
-        <Grid container spacing={2}>
-          {Object.entries(analyticsData.awards).map(([key, award]) =>
-            renderAwardCard(
+        <Grid container spacing={3}>
+          {Object.entries(analyticsData.awards).map(([key, award]) => {
+            const awardData = award as { winner: string | null; count: number };
+            const perDayRate = awardsWithPerDayRate.has(key) && totalDays > 0
+              ? awardData.count / totalDays
+              : undefined;
+            
+            return renderAwardCard(
               awardDisplayTitles[key as keyof typeof analyticsData.awards] || key,
-              award as { winner: string | null; count: number },
+              awardData,
               awardSuffixes[key as keyof typeof analyticsData.awards] || "",
-              awardTooltips[key as keyof typeof analyticsData.awards] || ""
-            )
-          )}
+              awardTooltips[key as keyof typeof analyticsData.awards] || "",
+              perDayRate
+            );
+          })}
         </Grid>
       </Box>
     );
@@ -521,7 +557,7 @@ const Dashboard: React.FC<DashboardProps> = ({
   }
 
   return (
-    <Box sx={{ p: { xs: 1, md: 2 }, overflowX: 'hidden', width: '100%' }}>
+    <Box sx={{ p: { xs: 2, md: 4 }, overflowX: 'hidden', width: '100%', boxSizing: 'border-box' }}>
       <PageHeader 
         title={isSnapshotMode ? "🍆 Absolute Units 🍆 Year in Review" : "Group Chat Analytics"}
         subtitle={isSnapshotMode ? "" : "Select a group chat to analyze."}
@@ -577,7 +613,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                 <Grid item xs={12} md={6} lg={4}>
                 <EmotionRankings
                     title="😂 Who is the Funniest? 😂"
-                    subtitle="Laugh reactions received. Only counts messages with at least 1 laugh."
+                    subtitle="Laugh reactions received per message sent. Only counts messages with at least 1 laugh."
                     data={analyticsData.funniestUsers}
                     scoreLabel="Humor Score"
                     totalReactsLabel="Total Laugh Reacts"
@@ -587,7 +623,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                 <Grid item xs={12} md={6} lg={4}>
                 <EmotionRankings
                     title="❤️ Who is the Most Loved? ❤️"
-                    subtitle="Hearts received."
+                    subtitle="Hearts received per message sent."
                     data={analyticsData.mostLovedUsers}
                     scoreLabel="Love Score"
                     totalReactsLabel="Total Love Reacts"
@@ -596,7 +632,7 @@ const Dashboard: React.FC<DashboardProps> = ({
                 <Grid item xs={12} md={6} lg={4}>
                 <EmotionRankings
                     title="😮 Who is the Most Shocking? 😮"
-                    subtitle="Shock reactions received."
+                    subtitle="Shock reactions received per message sent."
                     data={analyticsData.mostShockingUsers}
                     scoreLabel="Shock Score"
                     totalReactsLabel="Total Shock Reacts"
@@ -605,10 +641,19 @@ const Dashboard: React.FC<DashboardProps> = ({
                 <Grid item xs={12} md={6} lg={4}>
                 <EmotionRankings
                     title="👎 Who is the Most Disliked? 👎"
-                    subtitle="Downvotes received."
+                    subtitle="Downvotes received per message sent."
                     data={analyticsData.mostDislikedUsers}
                     scoreLabel="Dislike Score"
                     totalReactsLabel="Total Dislikes"
+                />
+                </Grid>
+                <Grid item xs={12} md={6} lg={4}>
+                <EmotionRankings
+                    title="😩 Who is Just Kinda Begging for It? 😩"
+                    subtitle="Eggplants recieved per message sent."
+                    data={analyticsData.mostThirstyUsers}
+                    scoreLabel="Thirst Score"
+                    totalReactsLabel="Total Eggplants"
                 />
                 </Grid>
                 <Grid item xs={12} md={6} lg={4}>
@@ -617,15 +662,6 @@ const Dashboard: React.FC<DashboardProps> = ({
                     subtitle="Eggplants given."
                     data={analyticsData.mostRandyUsers}
                     scoreLabel="Randy Score"
-                    totalReactsLabel="Total Eggplants"
-                />
-                </Grid>
-                <Grid item xs={12} md={6} lg={4}>
-                <EmotionRankings
-                    title="😩 Who is the Most Doable? 😩"
-                    subtitle="Eggplants recieved."
-                    data={analyticsData.mostThirstyUsers}
-                    scoreLabel="Thirst Score"
                     totalReactsLabel="Total Eggplants"
                 />
                 </Grid>

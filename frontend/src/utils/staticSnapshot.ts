@@ -24,9 +24,9 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
         "id": "7666311e-a841-4ee2-b0cb-ac92463eb0d5",
         "name": "🍆 Absolute Units 🍆",
         "active_at": "1758782408027",
-        "messageCount": 38930,
+        "messageCount": 19889,
         "memberCount": 24,
-        "avgMessagesPerDay": 382
+        "avgMessagesPerDay": 54
       }
     ],
     "message_counts": {
@@ -238,45 +238,54 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
         "2025-08-23": 48,
         "2025-08-24": 20,
         "2025-09-25": 32,
-        "2025-12-23": 1
+        "2025-12-23": 81,
+        "2025-12-24": 147,
+        "2025-12-25": 131,
+        "2025-12-26": 136,
+        "2025-12-27": 261,
+        "2025-12-28": 167,
+        "2025-12-29": 154,
+        "2025-12-30": 291,
+        "2025-12-31": 172,
+        "2026-01-01": 38
       },
       "by_hour": {
-        "10": 5,
+        "10": 6,
         "11": 16,
-        "12": 23,
-        "13": 164,
-        "14": 497,
-        "15": 926,
-        "16": 1322,
-        "17": 1592,
-        "18": 1621,
-        "19": 1442,
-        "20": 1154,
-        "21": 1193,
-        "22": 1026,
-        "23": 1039,
-        "00": 1160,
-        "01": 984,
-        "02": 1192,
-        "03": 1230,
-        "04": 802,
-        "05": 470,
-        "06": 243,
-        "07": 78,
-        "08": 70,
-        "09": 9
+        "12": 24,
+        "13": 187,
+        "14": 522,
+        "15": 972,
+        "16": 1364,
+        "17": 1618,
+        "18": 1812,
+        "19": 1671,
+        "20": 1234,
+        "21": 1369,
+        "22": 1151,
+        "23": 1150,
+        "00": 1258,
+        "01": 1051,
+        "02": 1243,
+        "03": 1311,
+        "04": 862,
+        "05": 544,
+        "06": 284,
+        "07": 99,
+        "08": 74,
+        "09": 13
       }
     },
     "top_conversations": [
       {
         "name": "🍆 Absolute Units 🍆",
-        "count": 18258
+        "count": 19835
       }
     ],
     "kpis": {
-      "total_messages": 18258,
+      "total_messages": 19835,
       "total_conversations": 1,
-      "avg_messages_per_day": 88,
+      "avg_messages_per_day": 91,
       "total_members": 24
     },
     "reactions": {
@@ -615,7 +624,7 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
     "awards": {
       "most_messages_sent": {
         "winner": "Denver Rogers",
-        "count": 2551
+        "count": 2730
       },
       "most_reactions_given": {
         "winner": "Andrew",
@@ -623,7 +632,7 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       },
       "most_reactions_received": {
         "winner": "Holland Stewart",
-        "count": 3259
+        "count": 3605
       },
       "most_mentioned": {
         "winner": "James Davis",
@@ -639,155 +648,199 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       },
       "most_night_owl": {
         "winner": "Citizen Toxxie",
-        "count": 4.5
+        "count": 3.7
       },
       "most_early_bird": {
         "winner": "Citizen Toxxie",
-        "count": 32
+        "count": 31.2
       },
       "longest_avg_message": {
         "winner": "Will K.",
         "count": 179
       },
       "hottest_newbie": {
-        "winner": "Citizen Toxxie",
-        "count": 0
+        "winner": "Allen",
+        "count": 2.76
       },
       "lurker": {
-        "winner": "Andrew",
-        "count": 3367
+        "winner": "Hank",
+        "count": 9.9
       },
       "most_unique_emojis": {
         "winner": "Denver Rogers",
         "count": 4
+      },
+      "quiet_guy": {
+        "winner": "Vic Telesino",
+        "count": 6
+      },
+      "emotion_freak": {
+        "winner": "Vic Telesino",
+        "count": 1
+      },
+      "gayest": {
+        "winner": "Denver Rogers",
+        "count": 15
+      },
+      "putting_from_the_rough": {
+        "winner": "Andrew",
+        "count": 8
       }
     },
     "funniestUsers": [
       {
+        "name": "Zack",
+        "totalReacts": 1459,
+        "rate": 3.9115281501340484,
+        "score": 9.105602857070567,
+        "rawRate": 2.190690690690691
+      },
+      {
         "name": "Allen",
-        "totalReacts": 391,
-        "rate": 2.160220994475138,
-        "score": 4.8822536613379235
+        "totalReacts": 524,
+        "rate": 3.91044776119403,
+        "score": 8.251558350024268,
+        "rawRate": 3.638888888888889
       },
       {
         "name": "Austin Fisher",
-        "totalReacts": 4535,
-        "rate": 0.9416528239202658,
-        "score": 3.4678970288695927
-      },
-      {
-        "name": "Zack",
-        "totalReacts": 1403,
-        "rate": 0.8549664838513101,
-        "score": 2.7490362787051437
-      },
-      {
-        "name": "Citizen Toxxie",
-        "totalReacts": 322,
-        "rate": 1.00625,
-        "score": 2.5221706888574027
+        "totalReacts": 4680,
+        "rate": 2.9601518026565463,
+        "score": 8.138206566851377,
+        "rawRate": 1.4083659343966295
       },
       {
         "name": "Holland Stewart",
-        "totalReacts": 5394,
-        "rate": 0.6210708117443868,
-        "score": 2.446286026043912
+        "totalReacts": 5613,
+        "rate": 2.813533834586466,
+        "score": 8.083329708207083,
+        "rawRate": 1.4414483821263482
       },
       {
         "name": "Matt Nelson",
-        "totalReacts": 2946,
-        "rate": 0.6096854304635762,
-        "score": 2.246213302665385
+        "totalReacts": 3050,
+        "rate": 3.001968503937008,
+        "score": 7.791079976892582,
+        "rawRate": 1.4172862453531598
       },
       {
-        "name": "Andrew Saghian",
-        "totalReacts": 522,
-        "rate": 0.786144578313253,
-        "score": 2.219145932000332
+        "name": "Hank",
+        "totalReacts": 233,
+        "rate": 4.314814814814815,
+        "score": 7.402997238655458,
+        "rawRate": 3.6984126984126986
       },
       {
-        "name": "will hardy",
-        "totalReacts": 2057,
-        "rate": 0.5983129726585223,
-        "score": 2.115893247721315
-      },
-      {
-        "name": "Dan",
-        "totalReacts": 121,
-        "rate": 0.9758064516129032,
-        "score": 2.0461783191449583
-      },
-      {
-        "name": "Lorrin Stone",
-        "totalReacts": 1305,
-        "rate": 0.5878378378378378,
-        "score": 1.9672278688764677
+        "name": "Andrew",
+        "totalReacts": 5164,
+        "rate": 2.499515972894482,
+        "score": 6.899982837254377,
+        "rawRate": 1.0421796165489405
       },
       {
         "name": "Nick",
         "totalReacts": 4990,
-        "rate": 0.4770554493307839,
-        "score": 1.917559300043713
+        "rate": 2.3990384615384617,
+        "score": 6.661767934805214,
+        "rawRate": 1.0242200328407225
+      },
+      {
+        "name": "Lorrin Stone",
+        "totalReacts": 1383,
+        "rate": 2.8282208588957056,
+        "score": 6.625251702980994,
+        "rawRate": 1.3183984747378457
+      },
+      {
+        "name": "Andrew Saghian",
+        "totalReacts": 538,
+        "rate": 3.2215568862275448,
+        "score": 6.544427573927728,
+        "rawRate": 1.752442996742671
+      },
+      {
+        "name": "will hardy",
+        "totalReacts": 2071,
+        "rate": 2.68961038961039,
+        "score": 6.370866243867489,
+        "rawRate": 0.9673049976646427
       },
       {
         "name": "Chris Moffitt",
-        "totalReacts": 5113,
-        "rate": 0.47333827069061285,
-        "score": 1.9092309197327362
+        "totalReacts": 5361,
+        "rate": 2.2402841621395737,
+        "score": 6.279565983268513,
+        "rawRate": 0.9262266758811334
       },
       {
-        "name": "Andrew",
-        "totalReacts": 5046,
-        "rate": 0.44909220363118546,
-        "score": 1.8191155056816757
+        "name": "James Davis",
+        "totalReacts": 4240,
+        "rate": 2.3056008700380644,
+        "score": 6.240294277564876,
+        "rawRate": 0.9349503858875413
       },
       {
-        "name": "Will K.",
-        "totalReacts": 35,
-        "rate": 1.206896551724138,
-        "score": 1.7827325487995924
+        "name": "Citizen Toxxie",
+        "totalReacts": 348,
+        "rate": 3.135135135135135,
+        "score": 6.0342521146367805,
+        "rawRate": 1.9550561797752808
+      },
+      {
+        "name": "Dan",
+        "totalReacts": 121,
+        "rate": 4.033333333333333,
+        "score": 5.733381029702326,
+        "rawRate": 2.086206896551724
       },
       {
         "name": "Josh Kursky",
         "totalReacts": 68,
-        "rate": 0.9315068493150684,
-        "score": 1.7412021498863888
-      },
-      {
-        "name": "James Davis",
-        "totalReacts": 4185,
-        "rate": 0.4157147114333962,
-        "score": 1.664082380130865
+        "rate": 4,
+        "score": 4.9364968485894085,
+        "rawRate": 2.2666666666666666
       },
       {
         "name": "Denver Rogers",
-        "totalReacts": 2349,
-        "rate": 0.3128662759722962,
-        "score": 1.2125389402059408
-      },
-      {
-        "name": "Vic Telesino",
-        "totalReacts": 18,
-        "rate": 0.9,
-        "score": 1.1899973652605274
-      },
-      {
-        "name": "Hank",
-        "totalReacts": 219,
-        "rate": 0.3945945945945946,
-        "score": 1.0831916745161634
+        "totalReacts": 2440,
+        "rate": 1.9582664526484752,
+        "score": 4.643166401539985,
+        "rawRate": 0.5315904139433552
       },
       {
         "name": "Scott Moreland",
         "totalReacts": 49,
-        "rate": 0.28160919540229884,
-        "score": 0.6316601401472898
+        "rate": 2.5789473684210527,
+        "score": 3.128550359522733,
+        "rawRate": 0.7903225806451613
+      },
+      {
+        "name": "Will K.",
+        "totalReacts": 35,
+        "rate": 2.5,
+        "score": 2.91121930945137,
+        "rawRate": 1.3461538461538463
+      },
+      {
+        "name": "Vic Telesino",
+        "totalReacts": 18,
+        "rate": 2,
+        "score": 2.026458234494707,
+        "rawRate": 0.9
       },
       {
         "name": "Jake Larsen",
         "totalReacts": 8,
-        "rate": 0.25806451612903225,
-        "score": 0.38842580085674994
+        "rate": 2.6666666666666665,
+        "score": 1.7501818216505742,
+        "rawRate": 1.6
+      },
+      {
+        "name": "Ellis Weiner",
+        "totalReacts": 49,
+        "rate": 4.454545454545454,
+        "score": 0,
+        "rawRate": 0
       }
     ],
     "mostShockingUsers": [
@@ -798,132 +851,192 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
         "score": 0.3966657884201758
       },
       {
-        "name": "Austin Fisher",
-        "totalReacts": 323,
-        "rate": 0.06706810631229236,
-        "score": 0.24699685563944399
-      },
-      {
         "name": "Matt Nelson",
-        "totalReacts": 224,
-        "rate": 0.046357615894039736,
-        "score": 0.1707915070594183
+        "totalReacts": 226,
+        "rate": 0.1050185873605948,
+        "score": 0.35003157562272685
       },
       {
-        "name": "will hardy",
-        "totalReacts": 146,
-        "rate": 0.04246655031995346,
-        "score": 0.15018007494764804
+        "name": "Austin Fisher",
+        "totalReacts": 328,
+        "rate": 0.09870598856455011,
+        "score": 0.3476090318858742
       },
       {
         "name": "Zack",
-        "totalReacts": 75,
-        "rate": 0.04570383912248629,
-        "score": 0.14695489729357505
+        "totalReacts": 77,
+        "rate": 0.11561561561561562,
+        "score": 0.32651304686422566
+      },
+      {
+        "name": "Ellis Weiner",
+        "totalReacts": 1,
+        "rate": 1,
+        "score": 0.3010299956639812
       },
       {
         "name": "Scott Moreland",
         "totalReacts": 10,
-        "rate": 0.05747126436781609,
-        "score": 0.12891023268312038
+        "rate": 0.16129032258064516,
+        "score": 0.2902162176538035
       },
       {
-        "name": "Chris Moffitt",
-        "totalReacts": 295,
-        "rate": 0.027309757452323644,
-        "score": 0.11015511858422788
-      },
-      {
-        "name": "Citizen Toxxie",
-        "totalReacts": 14,
-        "rate": 0.04375,
-        "score": 0.10965959516771313
+        "name": "will hardy",
+        "totalReacts": 151,
+        "rate": 0.07052779075198505,
+        "score": 0.23491533836565687
       },
       {
         "name": "Lorrin Stone",
-        "totalReacts": 71,
-        "rate": 0.03198198198198198,
-        "score": 0.10702925570132507
+        "totalReacts": 72,
+        "rate": 0.06863679694947569,
+        "score": 0.20736475646619215
       },
       {
-        "name": "Denver Rogers",
-        "totalReacts": 196,
-        "rate": 0.02610548748002131,
-        "score": 0.10117396010232627
+        "name": "Chris Moffitt",
+        "totalReacts": 298,
+        "rate": 0.05148583275742916,
+        "score": 0.19372077708550578
+      },
+      {
+        "name": "Citizen Toxxie",
+        "totalReacts": 15,
+        "rate": 0.08426966292134831,
+        "score": 0.18984716553201347
+      },
+      {
+        "name": "Andrew",
+        "totalReacts": 254,
+        "rate": 0.05126135216952573,
+        "score": 0.1894174267642427
       },
       {
         "name": "Nick",
         "totalReacts": 241,
-        "rate": 0.023040152963671127,
-        "score": 0.09261158142495689
-      },
-      {
-        "name": "Andrew",
-        "totalReacts": 249,
-        "rate": 0.022160911356354576,
-        "score": 0.0897661040259091
-      },
-      {
-        "name": "Allen",
-        "totalReacts": 7,
-        "rate": 0.03867403314917127,
-        "score": 0.0874060757784283
+        "rate": 0.04946633825944171,
+        "score": 0.18242178471734236
       },
       {
         "name": "Andrew Saghian",
-        "totalReacts": 19,
-        "rate": 0.0286144578313253,
-        "score": 0.08077351093487799
+        "totalReacts": 22,
+        "rate": 0.07166123778501629,
+        "score": 0.17833262463521102
       },
       {
         "name": "Holland Stewart",
-        "totalReacts": 172,
-        "rate": 0.01980426021876799,
-        "score": 0.07800541276966128
+        "totalReacts": 179,
+        "rate": 0.04596815613764766,
+        "score": 0.16504900762699956
       },
       {
-        "name": "Josh Kursky",
-        "totalReacts": 3,
-        "rate": 0.0410958904109589,
-        "score": 0.07681774190675245
-      },
-      {
-        "name": "Dan",
-        "totalReacts": 4,
-        "rate": 0.03225806451612903,
-        "score": 0.06764225848413084
-      },
-      {
-        "name": "James Davis",
-        "totalReacts": 141,
-        "rate": 0.01400615873646568,
-        "score": 0.056065857968566786
+        "name": "Denver Rogers",
+        "totalReacts": 200,
+        "rate": 0.04357298474945534,
+        "score": 0.15956023062161312
       },
       {
         "name": "Jake Larsen",
         "totalReacts": 1,
-        "rate": 0.03225806451612903,
-        "score": 0.04855322510709374
+        "rate": 0.2,
+        "score": 0.15563025007672873
+      },
+      {
+        "name": "Josh Kursky",
+        "totalReacts": 3,
+        "rate": 0.1,
+        "score": 0.14913616938342728
+      },
+      {
+        "name": "Dan",
+        "totalReacts": 4,
+        "rate": 0.06896551724137931,
+        "score": 0.12212772494083753
+      },
+      {
+        "name": "Allen",
+        "totalReacts": 8,
+        "rate": 0.05555555555555555,
+        "score": 0.12007600012416526
+      },
+      {
+        "name": "James Davis",
+        "totalReacts": 143,
+        "rate": 0.03153252480705623,
+        "score": 0.1153041335306579
       },
       {
         "name": "Hank",
         "totalReacts": 3,
-        "rate": 0.005405405405405406,
-        "score": 0.01483824211665977
+        "rate": 0.047619047619047616,
+        "score": 0.08600857018970891
       }
     ],
     "mostLovedUsers": [
       {
-        "name": "Josh Kursky",
-        "totalReacts": 26,
-        "rate": 0.3561643835616438,
-        "score": 0.6657537631918545
+        "name": "Zack",
+        "totalReacts": 314,
+        "rate": 0.47147147147147145,
+        "score": 1.3314947625372318
       },
       {
-        "name": "Zack",
-        "totalReacts": 304,
-        "rate": 0.18525289457647776,
-        "score": 0.5956571836966241
+        "name": "Josh Kursky",
+        "totalReacts": 26,
+        "rate": 0.8666666666666667,
+        "score": 1.292513467989703
+      },
+      {
+        "name": "Lorrin Stone",
+        "totalReacts": 349,
+        "rate": 0.332697807435653,
+        "score": 1.0051430556486258
+      },
+      {
+        "name": "Scott Moreland",
+        "totalReacts": 30,
+        "rate": 0.4838709677419355,
+        "score": 0.8706486529614105
+      },
+      {
+        "name": "Austin Fisher",
+        "totalReacts": 804,
+        "rate": 0.2419500451399338,
+        "score": 0.8520660415739112
+      },
+      {
+        "name": "Allen",
+        "totalReacts": 56,
+        "rate": 0.3888888888888889,
+        "score": 0.8405320008691569
+      },
+      {
+        "name": "Matt Nelson",
+        "totalReacts": 508,
+        "rate": 0.23605947955390336,
+        "score": 0.7867966390103771
+      },
+      {
+        "name": "Hank",
+        "totalReacts": 27,
+        "rate": 0.42857142857142855,
+        "score": 0.7740771317073801
+      },
+      {
+        "name": "Dan",
+        "totalReacts": 23,
+        "rate": 0.39655172413793105,
+        "score": 0.7022344184098158
+      },
+      {
+        "name": "Andrew",
+        "totalReacts": 908,
+        "rate": 0.18324924318869829,
+        "score": 0.6771300137871353
+      },
+      {
+        "name": "Holland Stewart",
+        "totalReacts": 683,
+        "rate": 0.17539804827940422,
+        "score": 0.6297680011689426
       },
       {
         "name": "Vic Telesino",
@@ -932,374 +1045,326 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
         "score": 0.5949986826302637
       },
       {
-        "name": "Austin Fisher",
-        "totalReacts": 767,
-        "rate": 0.1592607973421927,
-        "score": 0.5865219451252431
-      },
-      {
-        "name": "Allen",
-        "totalReacts": 44,
-        "rate": 0.2430939226519337,
-        "score": 0.5494096191786921
-      },
-      {
-        "name": "Lorrin Stone",
-        "totalReacts": 307,
-        "rate": 0.1382882882882883,
-        "score": 0.462788471835307
-      },
-      {
-        "name": "Scott Moreland",
-        "totalReacts": 30,
-        "rate": 0.1724137931034483,
-        "score": 0.3867306980493611
-      },
-      {
-        "name": "Matt Nelson",
-        "totalReacts": 501,
-        "rate": 0.10368377483443708,
-        "score": 0.3819935046284311
-      },
-      {
-        "name": "will hardy",
-        "totalReacts": 330,
-        "rate": 0.09598603839441536,
-        "score": 0.33944811460769764
-      },
-      {
-        "name": "Andrew",
-        "totalReacts": 879,
-        "rate": 0.07823068707725168,
-        "score": 0.3168851624047152
-      },
-      {
-        "name": "Will K.",
-        "totalReacts": 6,
-        "rate": 0.20689655172413793,
-        "score": 0.30561129407993015
-      },
-      {
         "name": "Andrew Saghian",
-        "totalReacts": 71,
-        "rate": 0.10692771084337349,
-        "score": 0.3018378566513862
+        "totalReacts": 72,
+        "rate": 0.23452768729641693,
+        "score": 0.5836340442606905
       },
       {
         "name": "Citizen Toxxie",
-        "totalReacts": 37,
-        "rate": 0.115625,
-        "score": 0.2898146443718133
+        "totalReacts": 45,
+        "rate": 0.25280898876404495,
+        "score": 0.5695414965960405
       },
       {
-        "name": "Holland Stewart",
-        "totalReacts": 629,
-        "rate": 0.07242371905584341,
-        "score": 0.2852639804192845
-      },
-      {
-        "name": "Denver Rogers",
-        "totalReacts": 547,
-        "rate": 0.07285562067128397,
-        "score": 0.2823579396733289
-      },
-      {
-        "name": "Dan",
-        "totalReacts": 16,
-        "rate": 0.12903225806451613,
-        "score": 0.2705690339365234
+        "name": "will hardy",
+        "totalReacts": 350,
+        "rate": 0.16347501167678655,
+        "score": 0.544505751178675
       },
       {
         "name": "James Davis",
-        "totalReacts": 547,
-        "rate": 0.05433594914075693,
-        "score": 0.21750371850217043
+        "totalReacts": 572,
+        "rate": 0.1261300992282249,
+        "score": 0.4612165341226316
+      },
+      {
+        "name": "Denver Rogers",
+        "totalReacts": 577,
+        "rate": 0.12570806100217866,
+        "score": 0.4603312653433539
       },
       {
         "name": "Chris Moffitt",
-        "totalReacts": 557,
-        "rate": 0.05156452508794668,
-        "score": 0.2079878001742879
+        "totalReacts": 576,
+        "rate": 0.0995162404975812,
+        "score": 0.37444015973574274
       },
       {
         "name": "Nick",
         "totalReacts": 492,
-        "rate": 0.04703632887189293,
-        "score": 0.18906596705841822
+        "rate": 0.10098522167487685,
+        "score": 0.37241293809515535
       },
       {
-        "name": "Hank",
-        "totalReacts": 27,
-        "rate": 0.04864864864864865,
-        "score": 0.13354417904993793
+        "name": "Will K.",
+        "totalReacts": 6,
+        "rate": 0.23076923076923078,
+        "score": 0.3303147148059202
       },
       {
         "name": "Jake Larsen",
         "totalReacts": 2,
-        "rate": 0.06451612903225806,
-        "score": 0.09710645021418748
+        "rate": 0.4,
+        "score": 0.31126050015345746
+      },
+      {
+        "name": "Ellis Weiner",
+        "totalReacts": 1,
+        "rate": 1,
+        "score": 0.3010299956639812
       }
     ],
     "mostDislikedUsers": [
       {
         "name": "Denver Rogers",
-        "totalReacts": 301,
-        "rate": 0.040090570058604155,
-        "score": 0.15537429587142962
-      },
-      {
-        "name": "Allen",
-        "totalReacts": 5,
-        "rate": 0.027624309392265192,
-        "score": 0.06243291127030593
+        "totalReacts": 303,
+        "rate": 0.06601307189542484,
+        "score": 0.24173374939174389
       },
       {
         "name": "Holland Stewart",
-        "totalReacts": 137,
-        "rate": 0.01577432354634427,
-        "score": 0.06213221831071857
+        "totalReacts": 139,
+        "rate": 0.035695942475603495,
+        "score": 0.12816654782208348
+      },
+      {
+        "name": "Hank",
+        "totalReacts": 4,
+        "rate": 0.06349206349206349,
+        "score": 0.11467809358627853
+      },
+      {
+        "name": "Allen",
+        "totalReacts": 7,
+        "rate": 0.04861111111111111,
+        "score": 0.10506650010864461
       },
       {
         "name": "Chris Moffitt",
-        "totalReacts": 128,
-        "rate": 0.011849657470838734,
-        "score": 0.047796119250105656
+        "totalReacts": 132,
+        "rate": 0.022805805114029024,
+        "score": 0.08580920327277437
       },
       {
         "name": "Nick",
         "totalReacts": 89,
-        "rate": 0.008508604206500956,
-        "score": 0.034200957455689476
+        "rate": 0.018267651888341542,
+        "score": 0.06736738107818867
       },
       {
         "name": "James Davis",
         "totalReacts": 78,
-        "rate": 0.007748087811661865,
-        "score": 0.031015155471973116
+        "rate": 0.017199558985667034,
+        "score": 0.06289316374399521
       },
       {
         "name": "Matt Nelson",
-        "totalReacts": 38,
-        "rate": 0.007864238410596027,
-        "score": 0.02897355923329418
+        "totalReacts": 40,
+        "rate": 0.01858736059479554,
+        "score": 0.06195249126065962
       },
       {
         "name": "Andrew",
-        "totalReacts": 63,
-        "rate": 0.0056069775720897115,
-        "score": 0.022711905837880613
+        "totalReacts": 65,
+        "rate": 0.013118062563067608,
+        "score": 0.04847296354203061
+      },
+      {
+        "name": "Zack",
+        "totalReacts": 10,
+        "rate": 0.015015015015015015,
+        "score": 0.042404291800548784
       },
       {
         "name": "Austin Fisher",
         "totalReacts": 28,
-        "rate": 0.005813953488372093,
-        "score": 0.02141149212973508
-      },
-      {
-        "name": "Zack",
-        "totalReacts": 10,
-        "rate": 0.006093845216331505,
-        "score": 0.019593986305810007
+        "rate": 0.00842612097502257,
+        "score": 0.029673941746355115
       },
       {
         "name": "will hardy",
         "totalReacts": 18,
-        "rate": 0.005235602094240838,
-        "score": 0.018515351705874417
-      },
-      {
-        "name": "Citizen Toxxie",
-        "totalReacts": 2,
-        "rate": 0.00625,
-        "score": 0.01566565645253045
-      },
-      {
-        "name": "Hank",
-        "totalReacts": 3,
-        "rate": 0.005405405405405406,
-        "score": 0.01483824211665977
+        "rate": 0.008407286314806165,
+        "score": 0.028003152917760423
       },
       {
         "name": "Lorrin Stone",
         "totalReacts": 9,
-        "rate": 0.004054054054054054,
-        "score": 0.013567088750872192
+        "rate": 0.008579599618684462,
+        "score": 0.02592059455827402
+      },
+      {
+        "name": "Citizen Toxxie",
+        "totalReacts": 2,
+        "rate": 0.011235955056179775,
+        "score": 0.025312955404268464
       },
       {
         "name": "Andrew Saghian",
         "totalReacts": 2,
-        "rate": 0.0030120481927710845,
-        "score": 0.008502474835250315
+        "rate": 0.006514657980456026,
+        "score": 0.01621205678501918
       }
     ],
     "mostRandyUsers": [
       {
-        "name": "Denver Rogers",
-        "totalReacts": 38,
-        "rate": 38,
-        "score": 11.439139835231286
-      },
-      {
-        "name": "Nick",
-        "totalReacts": 38,
-        "rate": 38,
-        "score": 11.439139835231286
-      },
-      {
         "name": "Zack",
         "totalReacts": 18,
-        "rate": 18,
-        "score": 5.418539921951662
-      },
-      {
-        "name": "Lorrin Stone",
-        "totalReacts": 8,
-        "rate": 8,
-        "score": 2.4082399653118496
-      },
-      {
-        "name": "Andrew",
-        "totalReacts": 6,
-        "rate": 6,
-        "score": 1.806179973983887
-      },
-      {
-        "name": "Chris Moffitt",
-        "totalReacts": 5,
-        "rate": 5,
-        "score": 1.505149978319906
+        "rate": 0.02702702702702703,
+        "score": 0.07632772524098781
       },
       {
         "name": "Citizen Toxxie",
         "totalReacts": 3,
-        "rate": 3,
-        "score": 0.9030899869919435
+        "rate": 0.016853932584269662,
+        "score": 0.037969433106402696
       },
       {
-        "name": "Matt Nelson",
-        "totalReacts": 2,
-        "rate": 2,
-        "score": 0.6020599913279624
+        "name": "Denver Rogers",
+        "totalReacts": 38,
+        "rate": 0.008278867102396514,
+        "score": 0.03031644381810649
+      },
+      {
+        "name": "Nick",
+        "totalReacts": 38,
+        "rate": 0.007799671592775041,
+        "score": 0.028763600909788422
+      },
+      {
+        "name": "Lorrin Stone",
+        "totalReacts": 8,
+        "rate": 0.0076263107721639654,
+        "score": 0.02304052849624357
+      },
+      {
+        "name": "Andrew",
+        "totalReacts": 6,
+        "rate": 0.0012108980827447023,
+        "score": 0.004474427403879749
+      },
+      {
+        "name": "Chris Moffitt",
+        "totalReacts": 5,
+        "rate": 0.0008638562543192813,
+        "score": 0.003250348608817211
       },
       {
         "name": "will hardy",
         "totalReacts": 2,
-        "rate": 2,
-        "score": 0.6020599913279624
+        "rate": 0.0009341429238673517,
+        "score": 0.0031114614353067137
       },
       {
-        "name": "Holland Stewart",
-        "totalReacts": 1,
-        "rate": 1,
-        "score": 0.3010299956639812
-      },
-      {
-        "name": "James Davis",
-        "totalReacts": 1,
-        "rate": 1,
-        "score": 0.3010299956639812
+        "name": "Matt Nelson",
+        "totalReacts": 2,
+        "rate": 0.0009293680297397769,
+        "score": 0.0030976245630329807
       },
       {
         "name": "Austin Fisher",
         "totalReacts": 1,
-        "rate": 1,
-        "score": 0.3010299956639812
+        "rate": 0.0003009328919650918,
+        "score": 0.0010597836337983971
+      },
+      {
+        "name": "Holland Stewart",
+        "totalReacts": 1,
+        "rate": 0.00025680534155110427,
+        "score": 0.0009220614951229027
+      },
+      {
+        "name": "James Davis",
+        "totalReacts": 1,
+        "rate": 0.0002205071664829107,
+        "score": 0.0008063226121025028
       }
     ],
     "mostThirstyUsers": [
       {
-        "name": "Scott Moreland",
-        "totalReacts": 1,
-        "rate": 0.005747126436781609,
-        "score": 0.012891023268312037
+        "name": "Hank",
+        "totalReacts": 2,
+        "rate": 0.031746031746031744,
+        "score": 0.05733904679313927
       },
       {
-        "name": "Allen",
+        "name": "Scott Moreland",
         "totalReacts": 1,
-        "rate": 0.0055248618784530384,
-        "score": 0.012486582254061185
+        "rate": 0.016129032258064516,
+        "score": 0.02902162176538035
       },
       {
         "name": "Denver Rogers",
         "totalReacts": 23,
-        "rate": 0.003063399041022909,
-        "score": 0.011872454501803593
-      },
-      {
-        "name": "Hank",
-        "totalReacts": 2,
-        "rate": 0.0036036036036036037,
-        "score": 0.009892161411106513
+        "rate": 0.005010893246187364,
+        "score": 0.018349426521485506
       },
       {
         "name": "Holland Stewart",
-        "totalReacts": 18,
-        "rate": 0.002072538860103627,
-        "score": 0.008163357150313388
+        "totalReacts": 19,
+        "rate": 0.004879301489470981,
+        "score": 0.01751916840733515
       },
       {
-        "name": "Citizen Toxxie",
+        "name": "Allen",
         "totalReacts": 1,
-        "rate": 0.003125,
-        "score": 0.007832828226265225
-      },
-      {
-        "name": "Austin Fisher",
-        "totalReacts": 9,
-        "rate": 0.0018687707641196014,
-        "score": 0.006882265327414848
+        "rate": 0.006944444444444444,
+        "score": 0.015009500015520658
       },
       {
         "name": "James Davis",
         "totalReacts": 16,
-        "rate": 0.0015893513459819212,
-        "score": 0.006362083173738075
+        "rate": 0.0035281146637265713,
+        "score": 0.012901161793640046
       },
       {
-        "name": "Chris Moffitt",
-        "totalReacts": 17,
-        "rate": 0.0015737826328457694,
-        "score": 0.006347922087904658
+        "name": "Citizen Toxxie",
+        "totalReacts": 1,
+        "rate": 0.0056179775280898875,
+        "score": 0.012656477702134232
       },
       {
         "name": "Lorrin Stone",
         "totalReacts": 4,
-        "rate": 0.0018018018018018018,
-        "score": 0.0060298172226098635
+        "rate": 0.0038131553860819827,
+        "score": 0.011520264248121786
+      },
+      {
+        "name": "Chris Moffitt",
+        "totalReacts": 17,
+        "rate": 0.0029371112646855565,
+        "score": 0.011051185269978519
+      },
+      {
+        "name": "Austin Fisher",
+        "totalReacts": 10,
+        "rate": 0.003009328919650918,
+        "score": 0.01059783633798397
+      },
+      {
+        "name": "Andrew",
+        "totalReacts": 13,
+        "rate": 0.0026236125126135215,
+        "score": 0.009694592708406122
       },
       {
         "name": "will hardy",
         "totalReacts": 5,
-        "rate": 0.0014543339150668994,
-        "score": 0.005143153251631782
-      },
-      {
-        "name": "Andrew",
-        "totalReacts": 12,
-        "rate": 0.001067995728017088,
-        "score": 0.0043260773024534505
+        "rate": 0.002335357309668379,
+        "score": 0.007778653588266784
       },
       {
         "name": "Nick",
         "totalReacts": 10,
-        "rate": 0.0009560229445506692,
-        "score": 0.003842804208504435
+        "rate": 0.002052545155993432,
+        "score": 0.007569368660470637
       },
       {
         "name": "Matt Nelson",
         "totalReacts": 4,
-        "rate": 0.0008278145695364238,
-        "score": 0.0030498483403467555
+        "rate": 0.0018587360594795538,
+        "score": 0.006195249126065961
       }
     ],
     "topUsersByMessageCount": [
       {
         "name": "Chris Moffitt",
-        "count": 5788
+        "count": 5985
       },
       {
         "name": "Andrew",
-        "count": 4955
+        "count": 5217
       },
       {
         "name": "Nick",
@@ -1307,31 +1372,31 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       },
       {
         "name": "Denver Rogers",
-        "count": 4590
+        "count": 4786
       },
       {
         "name": "James Davis",
-        "count": 4535
+        "count": 4688
       },
       {
         "name": "Holland Stewart",
-        "count": 3894
+        "count": 4214
       },
       {
         "name": "Austin Fisher",
-        "count": 3323
+        "count": 3443
       },
       {
         "name": "Matt Nelson",
-        "count": 2152
+        "count": 2262
       },
       {
         "name": "will hardy",
-        "count": 2141
+        "count": 2183
       },
       {
         "name": "Lorrin Stone",
-        "count": 1049
+        "count": 1146
       }
     ],
     "topUsersByReactionCount": [
@@ -1499,7 +1564,7 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
   },
   "individualStats": {
     "bb46d450-142a-42fe-bedc-7269c063ed01": {
-      "totalMessagesSent": 144,
+      "totalMessagesSent": 195,
       "mostPopularDay": "Wednesday",
       "totalReactionsSent": 57,
       "reactedToMost": {
@@ -1572,8 +1637,8 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       ]
     },
     "5c470283-5af8-4756-991e-95fcab5c0772": {
-      "totalMessagesSent": 2055,
-      "mostPopularDay": "Friday",
+      "totalMessagesSent": 2300,
+      "mostPopularDay": "Tuesday",
       "totalReactionsSent": 3367,
       "reactedToMost": {
         "name": "Holland Stewart",
@@ -1643,14 +1708,18 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
         "😂",
         "❤️",
         "👍",
-        "�",
-        "�",
+        "📂",
+        "💯",
         "😮",
         "❓",
-        "�",
+        "😋",
         "‼️",
-        "�",
-        "�‍♂️",
+        "😢",
+        "🍻",
+        "📁",
+        "🧠",
+        "2️⃣",
+        "👎",
         "🫡",
         "🙏",
         "🔥",
@@ -1687,7 +1756,7 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       ]
     },
     "eddd9597-96a2-4131-8681-01c822340ce1": {
-      "totalMessagesSent": 168,
+      "totalMessagesSent": 193,
       "mostPopularDay": "Tuesday",
       "totalReactionsSent": 694,
       "reactedToMost": {
@@ -1764,7 +1833,7 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       ]
     },
     "c96a7819-49ff-47b9-84d7-c8cfc374297f": {
-      "totalMessagesSent": 1506,
+      "totalMessagesSent": 1612,
       "mostPopularDay": "Monday",
       "totalReactionsSent": 1636,
       "reactedToMost": {
@@ -1865,38 +1934,35 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
         "🌈",
         "⛪",
         "🥜",
-        "😍",
-        "🤨",
-        "🥲",
-        "🏔️",
-        "🧦",
-        "�",
-        "🤦‍♂️",
-        "🎯",
-        "�",
-        "�",
-        "🗿",
-        "�",
-        "�",
-        "�🏾‍♂️",
-        "🗑️",
-        "🆗",
-        "🫰",
-        "�",
-        "🥴",
-        "😩",
-        "�",
-        "🛢️",
-        "3️⃣",
-        "�",
-        "1️⃣",
-        "�",
-        "🔟",
+        "🌮",
+        "⚜️",
+        "💦",
+        "🚙",
+        "9️⃣",
+        "🙅",
+        "🚩",
+        "🍿",
+        "🧽",
+        "8️⃣",
+        "🇺🇸",
+        "😋",
+        "🤑",
+        "🍪",
+        "🐳",
+        "☠️",
+        "💰",
+        "🙏",
+        "🤔",
+        "🫏",
+        "🌞",
+        "7️⃣",
+        "🐯",
+        "🦐",
         "🏳️‍🌈"
       ]
     },
     "0ae5c8ff-6237-4eb1-a78c-1ae2c2b6c88e": {
-      "totalMessagesSent": 2445,
+      "totalMessagesSent": 2629,
       "mostPopularDay": "Wednesday",
       "totalReactionsSent": 2995,
       "reactedToMost": {
@@ -1994,7 +2060,7 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       ]
     },
     "f76388d5-5a98-4daa-bb1a-96fd45ea7b4a": {
-      "totalMessagesSent": 178,
+      "totalMessagesSent": 215,
       "mostPopularDay": "Wednesday",
       "totalReactionsSent": 360,
       "reactedToMost": {
@@ -2076,7 +2142,7 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       ]
     },
     "69afb978-a9cc-4419-8418-cebb8d801b58": {
-      "totalMessagesSent": 26,
+      "totalMessagesSent": 29,
       "mostPopularDay": "Wednesday",
       "totalReactionsSent": 35,
       "reactedToMost": {
@@ -2143,7 +2209,7 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       ]
     },
     "a08ce189-5425-45ce-a8d2-f7c0a8db47e4": {
-      "totalMessagesSent": 2551,
+      "totalMessagesSent": 2730,
       "mostPopularDay": "Tuesday",
       "totalReactionsSent": 2485,
       "reactedToMost": {
@@ -2262,8 +2328,8 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       ]
     },
     "005c39ec-08ba-4434-857e-b21abbe6d9c9": {
-      "totalMessagesSent": 38,
-      "mostPopularDay": "Tuesday",
+      "totalMessagesSent": 43,
+      "mostPopularDay": "Sunday",
       "totalReactionsSent": 386,
       "reactedToMost": {
         "name": "Matt Nelson",
@@ -2337,7 +2403,7 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       ]
     },
     "a331642f-5c41-4110-a4be-96cef678e448": {
-      "totalMessagesSent": 2082,
+      "totalMessagesSent": 2389,
       "mostPopularDay": "Tuesday",
       "totalReactionsSent": 2353,
       "reactedToMost": {
@@ -2435,7 +2501,7 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       ]
     },
     "02437289-7909-4aa4-b497-912dca8ccd29": {
-      "totalMessagesSent": 2421,
+      "totalMessagesSent": 2561,
       "mostPopularDay": "Tuesday",
       "totalReactionsSent": 3328,
       "reactedToMost": {
@@ -2592,7 +2658,7 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       "uniqueReactions": []
     },
     "b4b4145b-cb94-47c7-856e-30cf0aa0f2fb": {
-      "totalMessagesSent": 699,
+      "totalMessagesSent": 790,
       "mostPopularDay": "Monday",
       "totalReactionsSent": 1814,
       "reactedToMost": {
@@ -2722,8 +2788,8 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       ]
     },
     "a4ca791b-ac2d-4b2b-aff0-ccef8fc9ef23": {
-      "totalMessagesSent": 1071,
-      "mostPopularDay": "Friday",
+      "totalMessagesSent": 1166,
+      "mostPopularDay": "Tuesday",
       "totalReactionsSent": 481,
       "reactedToMost": {
         "name": "Andrew",
@@ -2967,17 +3033,8 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
         "7️⃣"
       ]
     },
-    "PNI:6ee7b83f-e351-46d2-a944-94f7fcabe356": {
-      "totalMessagesSent": 1,
-      "mostPopularDay": "Sunday",
-      "totalReactionsSent": 0,
-      "reactedToMost": null,
-      "receivedMostReactionsFrom": null,
-      "mostPopularMessage": null,
-      "uniqueReactions": []
-    },
     "91abab1d-2e83-475a-a44f-4aa50881bfce": {
-      "totalMessagesSent": 38,
+      "totalMessagesSent": 40,
       "mostPopularDay": "Monday",
       "totalReactionsSent": 10,
       "reactedToMost": {
@@ -3088,7 +3145,7 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       ]
     },
     "0ecdf31e-c2c6-4712-bd23-670da4e793e9": {
-      "totalMessagesSent": 839,
+      "totalMessagesSent": 880,
       "mostPopularDay": "Monday",
       "totalReactionsSent": 1422,
       "reactedToMost": {
@@ -3232,7 +3289,7 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       ]
     },
     "c17f103a-c92c-4739-b2c9-bab18143a5da": {
-      "totalMessagesSent": 358,
+      "totalMessagesSent": 404,
       "mostPopularDay": "Monday",
       "totalReactionsSent": 906,
       "reactedToMost": {
@@ -3314,7 +3371,7 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
         "⛽",
         "😬",
         "👎",
-        "�",
+        "📁",
         "🏀",
         "🍻",
         "🙏",
@@ -3364,6 +3421,38 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
   },
   "users": [
     {
+      "id": "166f2ec3-e819-48ab-a025-cb8c474f3daa",
+      "name": "166f2ec3-e819-48ab-a025-cb8c474f3daa"
+    },
+    {
+      "id": "244588ce-9f2a-47a6-bed7-e61e79307cef",
+      "name": "244588ce-9f2a-47a6-bed7-e61e79307cef"
+    },
+    {
+      "id": "4024f536-bd03-4f81-8bd3-d50514d5a594",
+      "name": "4024f536-bd03-4f81-8bd3-d50514d5a594"
+    },
+    {
+      "id": "41f575a9-eddf-4fb0-8418-a98eb9ddeb18",
+      "name": "41f575a9-eddf-4fb0-8418-a98eb9ddeb18"
+    },
+    {
+      "id": "6278c0ad-a870-4558-a26e-0d621e247e45",
+      "name": "6278c0ad-a870-4558-a26e-0d621e247e45"
+    },
+    {
+      "id": "922705e1-fe58-4473-b227-3f3f0505fe68",
+      "name": "922705e1-fe58-4473-b227-3f3f0505fe68"
+    },
+    {
+      "id": "9f2af0b3-9a24-4f90-924a-b5d4b0e7b1f4",
+      "name": "9f2af0b3-9a24-4f90-924a-b5d4b0e7b1f4"
+    },
+    {
+      "id": "a1ef3bc1-8729-4fbf-a4b3-c22e52f67b82",
+      "name": "a1ef3bc1-8729-4fbf-a4b3-c22e52f67b82"
+    },
+    {
       "id": "bb46d450-142a-42fe-bedc-7269c063ed01",
       "fromId": "cf29e178-459f-49a0-9936-ac8a7b9c99f5",
       "name": "Allen"
@@ -3384,6 +3473,22 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       "name": "Austin Fisher"
     },
     {
+      "id": "b47acca4-0212-46c8-8c18-8716e8b57ecd",
+      "name": "b47acca4-0212-46c8-8c18-8716e8b57ecd"
+    },
+    {
+      "id": "b6c35a9b-2b3b-470e-9f21-3c7654013c47",
+      "name": "b6c35a9b-2b3b-470e-9f21-3c7654013c47"
+    },
+    {
+      "id": "c32333d4-8439-4164-ae81-1a104345548e",
+      "name": "c32333d4-8439-4164-ae81-1a104345548e"
+    },
+    {
+      "id": "c9c87087-4bd9-4252-8a36-1e62ae6e5723",
+      "name": "c9c87087-4bd9-4252-8a36-1e62ae6e5723"
+    },
+    {
       "id": "0ae5c8ff-6237-4eb1-a78c-1ae2c2b6c88e",
       "fromId": "9e565062-37b9-4e56-8cdf-9387fdc71311",
       "name": "Chris Moffitt"
@@ -3394,6 +3499,10 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       "name": "Citizen Toxxie"
     },
     {
+      "id": "dabc0ff0-cb1c-4391-bc69-a30760d28d72",
+      "name": "dabc0ff0-cb1c-4391-bc69-a30760d28d72"
+    },
+    {
       "id": "69afb978-a9cc-4419-8418-cebb8d801b58",
       "fromId": "9649f7e1-eb6b-4e80-9f06-3fa3ecb9ae57",
       "name": "Dan"
@@ -3402,6 +3511,23 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       "id": "a08ce189-5425-45ce-a8d2-f7c0a8db47e4",
       "fromId": "9972774f-c7af-4e8c-8632-781897d63a2d",
       "name": "Denver Rogers"
+    },
+    {
+      "id": "e3a93530-6440-445d-8cfd-beef5223efb9",
+      "name": "e3a93530-6440-445d-8cfd-beef5223efb9"
+    },
+    {
+      "id": "e5ef4300-26a6-4322-9e0b-3708d6476608",
+      "name": "e5ef4300-26a6-4322-9e0b-3708d6476608"
+    },
+    {
+      "id": "e8c4926d-2d50-4f65-9bd4-f9b6ae49e798",
+      "name": "e8c4926d-2d50-4f65-9bd4-f9b6ae49e798"
+    },
+    {
+      "id": "8f58f21b-1c55-41aa-9d00-09addfd539ff",
+      "fromId": "9a1179db-583c-4170-be88-eac3fd754601",
+      "name": "Ellis Weiner"
     },
     {
       "id": "005c39ec-08ba-4434-857e-b21abbe6d9c9",
@@ -3419,9 +3545,19 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       "name": "James Davis"
     },
     {
+      "id": "21fa67f4-275e-4a60-a653-759de2c4fb79",
+      "fromId": "210cdef4-7e03-4042-89ac-8aa5e5189d3e",
+      "name": "Jessica"
+    },
+    {
       "id": "f3f052b1-52b2-446a-b2b8-ed491fbd7b43",
       "fromId": "32ac2251-bc1f-4b74-b2c8-0adea1649a61",
       "name": "Josh Kursky"
+    },
+    {
+      "id": "44a85754-42d2-4e8b-b75c-dcb14c5c0848",
+      "fromId": "861b354a-a5bd-4fbb-9a59-64a3c7e77201",
+      "name": "Lexi"
     },
     {
       "id": "b4b4145b-cb94-47c7-856e-30cf0aa0f2fb",
@@ -3469,7 +3605,7 @@ const SNAPSHOT_DATA: PastedSnapshotData = {
       "name": "Zack"
     }
   ]
-};
+}
 
 const hasSnapshotShape =
     typeof (SNAPSHOT_DATA as any)?.analytics === 'object' &&

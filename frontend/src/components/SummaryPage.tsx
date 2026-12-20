@@ -1,10 +1,8 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useLocation } from 'react-router-dom';
-import { Box, Typography, Paper, CircularProgress, Alert, Grid, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Button, Dialog, DialogTitle, DialogContent, DialogContentText, DialogActions } from '@mui/material';
-import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
+import { Box, Typography, Paper, CircularProgress, Alert, Grid, Table, TableBody, TableCell, TableContainer, TableHead, TableRow } from '@mui/material';
 import { AnalyticsData, User, UserActivity } from '../utils/database';
 import { PageHeader } from './PageHeader';
-import { theme } from '../theme/theme';
 
 interface SummaryPageProps {
     data: AnalyticsData | null;
@@ -15,16 +13,7 @@ interface SummaryPageProps {
 
 const SummaryPage: React.FC<SummaryPageProps> = ({ data, loading, error, users }) => {
     const location = useLocation();
-    const isSnapshotMode = location.pathname.startsWith('/snapshot');
-    const [helpOpen, setHelpOpen] = useState(false);
-
-    const handleHelpOpen = () => {
-        setHelpOpen(true);
-    };
-
-    const handleHelpClose = () => {
-        setHelpOpen(false);
-    };
+    const isSnapshotMode = location.pathname.startsWith('/s/');
     function renderTopUsersTable(title: string, data: UserActivity[], countLabel: string) {
     if (!data || data.length === 0) return null;
 

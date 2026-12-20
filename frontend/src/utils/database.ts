@@ -5,13 +5,18 @@
 import CryptoJS from 'crypto-js';
 import { summarize, type ChatMessage } from './ai';
 
-// Simple logger to replace 'debug' package
+const shouldDebugDb =
+    process.env.REACT_APP_DEBUG_DB === 'true' ||
+    process.env.REACT_APP_DEBUG_EXPORT === 'true' ||
+    process.env.NODE_ENV === 'development';
+
 const log = (message: string, ...args: any[]) => {
-    // Only log if we are in development mode, or you can enable it always if preferred
-    if (process.env.NODE_ENV === 'development') {
+    if (shouldDebugDb) {
         console.log(`[Database] ${message}`, ...args);
     }
 };
+
+// Simple logger to replace 'debug' package
 
 // Efficiently convert CryptoJS WordArray to Uint8Array (avoids memory issues for large files)
 function wordArrayToUint8Array(wordArray: CryptoJS.lib.WordArray): Uint8Array {
@@ -134,6 +139,10 @@ export interface AnalyticsData {
         hottest_newbie: Award;
         lurker: Award;
         most_unique_emojis: Award;
+        quiet_guy: Award;
+        emotion_freak: Award;
+        gayest: Award;
+        putting_from_the_rough: Award;
     };
     funniestUsers: EmotionUserData[];
     mostShockingUsers: EmotionUserData[];
@@ -252,9 +261,10 @@ export async function decryptDatabase(encrypted: ArrayBuffer, password: string, 
             ];
             
             for (const { mode, padding, desc } of modePaddingCombinations) {
+                const attemptIndex = currentAttempt;
                 const result = await tryDecrypt(encrypted, key, iv, mode, padding, `${variant.desc}, ${desc}`, (progress, description) => {
-                     const minProgress = (currentAttempt / totalAttempts) * 90 + 10;
-                     const maxProgress = ((currentAttempt + 1) / totalAttempts) * 90 + 10;
+                     const minProgress = (attemptIndex / totalAttempts) * 90 + 10;
+                     const maxProgress = ((attemptIndex + 1) / totalAttempts) * 90 + 10;
                      const scaledProgress = minProgress + (maxProgress - minProgress) * (progress / 100);
                      updateProgress(scaledProgress, description);
                 });
@@ -322,8 +332,56 @@ export async function processDatabase(
         const db = await createDatabaseFromBuffer(dbBuffer);
         
         if (onProgress) onProgress(20, 'Database loaded, processing data...');
-        const execAndLog = (sql: string) => { try { return db.exec(sql); } catch (err) { throw err; } };
+        const execAndLog = (sql: string) => {
+            try {
+                return db.exec(sql);
+            } catch (err) {
+                console.error('[Database] SQL execution failed', { sql, err });
+                if (shouldDebugDb) {
+                    try {
+                        const pragma = db.exec('PRAGMA table_info(messages)');
+                        const messageCols = (pragma?.[0]?.values || []).map((row: any[]) => row?.[1]).filter(Boolean);
+                        console.error('[Database] messages table columns (PRAGMA table_info)', messageCols);
+                    } catch (pragmaErr) {
+                        console.error('[Database] Failed to read PRAGMA table_info(messages)', pragmaErr);
+                    }
+                }
+                throw err;
+            }
+        };
         
+        // Detect which timestamp column exists in the messages table
+        const detectMessagesTimestampColumn = (): string => {
+            try {
+                const pragmaResult = execAndLog('PRAGMA table_info(messages)');
+                const columns = new Set<string>();
+                pragmaResult?.[0]?.values?.forEach((row: any[]) => {
+                    if (row?.[1] && typeof row[1] === 'string') {
+                        columns.add(row[1]);
+                    }
+                });
+                if (columns.has('sent_at')) return 'sent_at';
+                if (columns.has('date_sent')) return 'date_sent';
+                if (columns.has('received_at')) return 'received_at';
+                return 'sent_at'; // fallback
+            } catch (e) {
+                log('Failed to detect timestamp column, using sent_at as fallback', e);
+                return 'sent_at';
+            }
+        };
+        
+        const msgTimestampCol = detectMessagesTimestampColumn();
+        log('Detected messages timestamp column:', msgTimestampCol);
+        if (shouldDebugDb) {
+            try {
+                const pragma = execAndLog('PRAGMA table_info(messages)');
+                const messageCols = (pragma?.[0]?.values || []).map((row: any[]) => row?.[1]).filter(Boolean);
+                log('messages table columns (PRAGMA table_info):', messageCols);
+            } catch {
+                // ignore
+            }
+        }
+
         const buildWhereClause = (tableAlias = '', idColumn = 'conversationId', additionalWhere = '') => {
             const hasFilters = conversationIds && conversationIds.length > 0;
             let whereClauses = [];
@@ -345,11 +403,10 @@ export async function processDatabase(
             return clauses.join(' AND ');
         };
 
-        const messagesDateClause = dateClauseForAlias('messages', 'sent_at');
-        const messagesJoinDateClause = dateClauseForAlias('m', 'sent_at');
+        const messagesDateClause = dateClauseForAlias('messages', msgTimestampCol);
+        const messagesJoinDateClause = dateClauseForAlias('m', msgTimestampCol);
         const reactionsDateClause = dateClauseForAlias('reactions', 'messageReceivedAt');
         const messagesWhereClause = buildWhereClause('messages', 'conversationId', ['sourceServiceId IS NOT NULL', messagesDateClause].filter(Boolean).join(' AND '));
-        const reactionsWhereClause = buildWhereClause('reactions', 'conversationId', ['fromId IS NOT NULL', reactionsDateClause].filter(Boolean).join(' AND '));
         const conversationsWhereClause = buildWhereClause('', 'id');
         const messagesJoinWhereClause = buildWhereClause('m', 'conversationId', ['m.sourceServiceId IS NOT NULL', messagesJoinDateClause].filter(Boolean).join(' AND '));
 
@@ -372,6 +429,10 @@ export async function processDatabase(
                 hottest_newbie: { winner: null, count: 0 },
                 lurker: { winner: null, count: 0 },
                 most_unique_emojis: { winner: null, count: 0 },
+                quiet_guy: { winner: null, count: 0 },
+                emotion_freak: { winner: null, count: 0 },
+                gayest: { winner: null, count: 0 },
+                putting_from_the_rough: { winner: null, count: 0 },
             },
             funniestUsers: [],
             mostShockingUsers: [],
@@ -418,13 +479,47 @@ export async function processDatabase(
         }
         analytics.all_conversations = [...groupConversations, ...privateConversations];
 
+        // When exporting with filters, the conversation json_extract(json,'$.messageCount') values
+        // represent lifetime counts. Recompute per-conversation counts from the messages table
+        // so the snapshot reflects only the selected conversation/date-range slice.
+        if ((conversationIds && conversationIds.length) || (dateRange && (dateRange.startMs || dateRange.endMs))) {
+            const filteredConvoMsgWhere = buildWhereClause('messages', 'conversationId', messagesDateClause);
+            const convoMsgCountsRes = execAndLog(`
+                SELECT conversationId, COUNT(*) as count
+                FROM messages
+                ${filteredConvoMsgWhere}
+                GROUP BY conversationId
+            `);
+
+            const convoMsgCounts: Record<string, number> = {};
+            if (convoMsgCountsRes?.[0]?.values) {
+                convoMsgCountsRes[0].values.forEach(([conversationId, count]: [string, number]) => {
+                    if (conversationId) convoMsgCounts[conversationId] = count;
+                });
+            }
+
+            const msPerDay = 86400000;
+            let rangeDays: number | null = null;
+            if (dateRange?.startMs && dateRange?.endMs) {
+                rangeDays = Math.max(1, Math.floor((dateRange.endMs - dateRange.startMs) / msPerDay) + 1);
+            }
+
+            analytics.all_conversations = analytics.all_conversations
+                .map((c) => {
+                    const count = convoMsgCounts[c.id] ?? 0;
+                    const avgMessagesPerDay = rangeDays ? Math.round(count / rangeDays) : (c.avgMessagesPerDay ?? 0);
+                    return { ...c, messageCount: count, avgMessagesPerDay };
+                })
+                .sort((a, b) => (b.messageCount || 0) - (a.messageCount || 0));
+        }
+
         if (conversationIds && conversationIds.length === 1) {
             const targetId = conversationIds[0];
             const targetConvo = analytics.all_conversations.find(c => c.id === targetId);
             
             if (targetConvo) {
                 if (onProgress) onProgress(40, `Generating AI summary for ${targetConvo.name}...`);
-                const summaryQuery = `SELECT json_extract(json, '$.sourceName') as author, json_extract(json, '$.body') as body FROM messages WHERE conversationId = '${targetId}' AND json_extract(json, '$.body') IS NOT NULL ORDER BY sent_at DESC LIMIT 1000`;
+                const summaryQuery = `SELECT json_extract(json, '$.sourceName') as author, json_extract(json, '$.body') as body FROM messages WHERE conversationId = '${targetId}' AND json_extract(json, '$.body') IS NOT NULL ORDER BY ${msgTimestampCol} DESC LIMIT 1000`;
                 const summaryRes = execAndLog(summaryQuery);
                 if (summaryRes[0]?.values?.length) {
                     const rows = [...summaryRes[0].values].reverse();
@@ -438,8 +533,8 @@ export async function processDatabase(
         }
 
         if (onProgress) onProgress(50, 'Analyzing message patterns...');
-        const byDayResults = execAndLog(`SELECT DATE(sent_at/1000, 'unixepoch') as date, COUNT(*) as count FROM messages ${messagesWhereClause} GROUP BY date ORDER BY date ASC`);
-        const byHourResults = execAndLog(`SELECT strftime('%H', sent_at/1000, 'unixepoch') as hour, COUNT(*) as count FROM messages ${messagesWhereClause} GROUP BY hour ORDER BY hour ASC`);
+        const byDayResults = execAndLog(`SELECT DATE(${msgTimestampCol}/1000, 'unixepoch') as date, COUNT(*) as count FROM messages ${messagesWhereClause} GROUP BY date ORDER BY date ASC`);
+        const byHourResults = execAndLog(`SELECT strftime('%H', ${msgTimestampCol}/1000, 'unixepoch') as hour, COUNT(*) as count FROM messages ${messagesWhereClause} GROUP BY hour ORDER BY hour ASC`);
         const topConvoResults = execAndLog(`SELECT COALESCE(c.name, c.profileName, c.e164, c.id) as name, COUNT(m.rowid) as count FROM messages m JOIN conversations c ON m.conversationId = c.id ${messagesJoinWhereClause} GROUP BY name ORDER BY count DESC LIMIT 5`);
         const kpiResults = execAndLog(`SELECT (SELECT COUNT(*) FROM messages ${messagesWhereClause}) as total_messages, (SELECT COUNT(*) FROM conversations ${conversationsWhereClause}) as total_conversations`);
         const filteredReactionsWhereClause = buildWhereClause('r', 'conversationId');
@@ -525,7 +620,7 @@ export async function processDatabase(
             // Night Owl: 12AM-5AM Pacific
             most_night_owl: `
                 SELECT sourceServiceId, 
-                ROUND(CAST(SUM(CASE WHEN strftime('%H', sent_at/1000, 'unixepoch', '-7 hours') BETWEEN '00' AND '04' THEN 1 ELSE 0 END) AS FLOAT) * 100.0 / COUNT(*), 1) as count 
+                ROUND(CAST(SUM(CASE WHEN strftime('%H', ${msgTimestampCol}/1000, 'unixepoch', '-7 hours') BETWEEN '00' AND '04' THEN 1 ELSE 0 END) AS FLOAT) * 100.0 / COUNT(*), 1) as count 
                 FROM messages ${msgWhere} 
                 GROUP BY sourceServiceId 
                 HAVING COUNT(*) > 50 
@@ -535,7 +630,7 @@ export async function processDatabase(
             // Early Bird: 5AM-9AM Pacific
             most_early_bird: `
                 SELECT sourceServiceId, 
-                ROUND(CAST(SUM(CASE WHEN strftime('%H', sent_at/1000, 'unixepoch', '-7 hours') BETWEEN '05' AND '08' THEN 1 ELSE 0 END) AS FLOAT) * 100.0 / COUNT(*), 1) as count 
+                ROUND(CAST(SUM(CASE WHEN strftime('%H', ${msgTimestampCol}/1000, 'unixepoch', '-7 hours') BETWEEN '05' AND '08' THEN 1 ELSE 0 END) AS FLOAT) * 100.0 / COUNT(*), 1) as count 
                 FROM messages ${msgWhere} 
                 GROUP BY sourceServiceId 
                 HAVING COUNT(*) > 50 
@@ -550,12 +645,12 @@ export async function processDatabase(
                     SELECT
                         sourceServiceId,
                         COUNT(*) AS msg_count,
-                        MIN(sent_at) AS first_sent_at,
-                        MAX(sent_at) AS last_sent_at
+                        MIN(${msgTimestampCol}) AS first_sent_at,
+                        MAX(${msgTimestampCol}) AS last_sent_at
                     FROM messages
                     ${msgWhere}
                     GROUP BY sourceServiceId
-                    HAVING MIN(sent_at) >= 1735689600000
+                    HAVING MIN(${msgTimestampCol}) >= 1735689600000
                 )
                 SELECT
                     sourceServiceId,
@@ -579,7 +674,7 @@ export async function processDatabase(
             lurker: `
                 SELECT
                     r.fromId,
-                    CAST(r.react_count AS FLOAT) / POWER(IFNULL(m.msg_count, 0) + 1, 3) as ratio
+                    ROUND(CAST(r.react_count AS FLOAT) / POWER(IFNULL(m.msg_count, 0) + 1, 1), 4) as count
                 FROM (
                     SELECT fromId, COUNT(*) as react_count 
                     FROM reactions 
@@ -587,14 +682,18 @@ export async function processDatabase(
                     GROUP BY fromId
                 ) r
                 LEFT JOIN (
-                    SELECT sourceServiceId, COUNT(*) as msg_count 
-                    FROM messages 
-                    ${msgWhere} 
-                    GROUP BY sourceServiceId
+                    SELECT
+                        c.id as fromId,
+                        COUNT(m.id) as msg_count
+                    FROM conversations c
+                    JOIN messages m ON m.sourceServiceId = c.serviceId
+                    ${msgWhere ? msgWhere.replaceAll('messages.', 'm.') : ''}
+                    ${msgWhere ? 'AND' : 'WHERE'} c.type = 'private'
+                    GROUP BY c.id
                 ) m
-                ON r.fromId = m.sourceServiceId
+                ON r.fromId = m.fromId
                 WHERE r.react_count > 5
-                ORDER BY ratio DESC
+                ORDER BY count DESC
                 LIMIT 1
             `,
             
@@ -605,6 +704,50 @@ export async function processDatabase(
                 ${reactWhere} AND emoji = '📁'
                 GROUP BY fromId 
                 ORDER BY count DESC 
+                LIMIT 1
+            `,
+            
+            // Quiet Guy: Least number of messages (but not zero)
+            quiet_guy: `
+                SELECT sourceServiceId, COUNT(*) as count
+                FROM messages
+                ${msgWhere}
+                GROUP BY sourceServiceId
+                HAVING count > 0
+                ORDER BY count ASC
+                LIMIT 1
+            `,
+            
+            // Emotion Freak: Least number of reactions given (requires at least one message sent and at least one reaction)
+            emotion_freak: `
+                SELECT fromId as userId, COUNT(*) as count
+                FROM reactions
+                ${reactWhere}
+                GROUP BY fromId
+                HAVING count > 0
+                ORDER BY count ASC
+                LIMIT 1
+            `,
+            
+            // Gayest: Most messages containing "happy"
+            gayest: `
+                SELECT sourceServiceId, COUNT(*) as count
+                FROM messages
+                ${msgWhere}
+                ${msgWhere ? 'AND' : 'WHERE'} body LIKE '%happy%'
+                GROUP BY sourceServiceId
+                ORDER BY count DESC
+                LIMIT 1
+            `,
+            
+            // Putting From the Rough: Most messages containing "balls"
+            putting_from_the_rough: `
+                SELECT sourceServiceId, COUNT(*) as count
+                FROM messages
+                ${msgWhere}
+                ${msgWhere ? 'AND' : 'WHERE'} body LIKE '%balls%'
+                GROUP BY sourceServiceId
+                ORDER BY count DESC
                 LIMIT 1
             `
         };
@@ -705,6 +848,25 @@ function calculateEmotionRankings(db: any, userNamesById: Record<string, string>
     const dislikeEmojis = ['👎'];
     const randyEmojis = ['🍆'];
 
+    // Build ID mapping from conversations table to normalize IDs across messages and reactions
+    const idMappingQuery = `SELECT id, serviceId FROM conversations WHERE type = 'private'`;
+    const idMappingResults = db.exec(idMappingQuery);
+    const idToServiceId: Record<string, string> = {};
+    const serviceIdToId: Record<string, string> = {};
+    if (idMappingResults[0] && idMappingResults[0].values) {
+        idMappingResults[0].values.forEach(([id, serviceId]: [string, string]) => {
+            if (id && serviceId) {
+                idToServiceId[id] = serviceId;
+                serviceIdToId[serviceId] = id;
+            }
+        });
+    }
+
+    // Normalize an ID to serviceId (the canonical key for message counts)
+    const normalizeId = (id: string): string => {
+        return idToServiceId[id] || id;
+    };
+
     // Get total message counts for all users to calculate rates
     const messagesWhereClause = buildWhereClause('m', 'conversationId');
     const messageCountsQuery = `
@@ -712,7 +874,8 @@ function calculateEmotionRankings(db: any, userNamesById: Record<string, string>
             m.sourceServiceId as authorId,
             COUNT(m.id) as messageCount
         FROM messages m
-        WHERE m.sourceServiceId IS NOT NULL
+        ${messagesWhereClause}
+        ${messagesWhereClause ? 'AND' : 'WHERE'} m.sourceServiceId IS NOT NULL
         GROUP BY authorId;
     `;
     const messageCountsResults = db.exec(messageCountsQuery);
@@ -746,7 +909,8 @@ function calculateEmotionRankings(db: any, userNamesById: Record<string, string>
         }
 
         return results[0].values.map(([recipientId, totalReacts]: [string, number]) => {
-            const messageCount = messageCountsByAuthor[recipientId] || 1; // Default to 1 to avoid division by zero
+            const normalizedId = normalizeId(recipientId);
+            const messageCount = messageCountsByAuthor[normalizedId] || 1; // Default to 1 to avoid division by zero
             const rate = totalReacts / messageCount;
             return {
                 name: userNamesById[recipientId] || recipientId,
@@ -760,21 +924,13 @@ function calculateEmotionRankings(db: any, userNamesById: Record<string, string>
     const getFunnyRanking = (emojis: string[]): EmotionUserData[] => {
         const emojiList = emojis.map(e => `'${e}'`).join(',');
         const reactionsWhereClause = buildWhereClause('r', 'conversationId');
-        const messagesWhereClause = buildWhereClause('m', 'conversationId');
 
         const query = `
             SELECT
                 r.targetAuthorAci as recipientId,
                 COUNT(r.emoji) as reactionCount,
-                COUNT(DISTINCT r.messageId) as messageCount,
-                COALESCE(msg_counts.totalMessages, 0) as totalMessages
+                COUNT(DISTINCT r.messageId) as messageCount
             FROM reactions r
-            LEFT JOIN (
-                SELECT sourceServiceId, COUNT(*) as totalMessages
-                FROM messages m
-                ${messagesWhereClause}
-                GROUP BY sourceServiceId
-            ) msg_counts ON r.targetAuthorAci = msg_counts.sourceServiceId
             ${reactionsWhereClause}
             ${reactionsWhereClause ? 'AND' : 'WHERE'} r.emoji IN (${emojiList})
             GROUP BY recipientId
@@ -786,9 +942,11 @@ function calculateEmotionRankings(db: any, userNamesById: Record<string, string>
             return [];
         }
 
-        return results[0].values.map(([recipientId, totalReacts, messageCount, totalMessages]: [string, number, number, number]) => {
+        return results[0].values.map(([recipientId, totalReacts, messageCount]: [string, number, number]) => {
             const denom = messageCount || 1;
             const rate = totalReacts / denom; // Adjusted rate: laughs per message that got at least 1 laugh
+            const normalizedId = normalizeId(recipientId);
+            const totalMessages = messageCountsByAuthor[normalizedId] || 0;
             const rawRate = totalMessages > 0 ? totalReacts / totalMessages : 0; // Raw rate: laughs per total message
             
             // Humor Score: combines raw rate and adjusted rate, with a penalty for low message counts
@@ -831,7 +989,8 @@ function calculateEmotionRankings(db: any, userNamesById: Record<string, string>
         }
 
         return results[0].values.map(([giverId, totalReacts]: [string, number]) => {
-            const messageCount = messageCountsByAuthor[giverId] || 1; // Default to 1 to avoid division by zero
+            const normalizedId = normalizeId(giverId);
+            const messageCount = messageCountsByAuthor[normalizedId] || 1; // Default to 1 to avoid division by zero
             // For giving ranking, maybe rate is reactions given per message sent?
             const rate = totalReacts / messageCount;
             return {
@@ -977,9 +1136,60 @@ export async function getIndividualStats(
     try {
         log('getIndividualStats: creating database from buffer');
         const db = await createDatabaseFromBuffer(dbBuffer);
+        const execAndLog = (sql: string) => {
+            try {
+                return db.exec(sql);
+            } catch (err) {
+                console.error('[Database] getIndividualStats SQL execution failed', { sql, err });
+                if (shouldDebugDb) {
+                    try {
+                        const pragma = db.exec('PRAGMA table_info(messages)');
+                        const messageCols = (pragma?.[0]?.values || []).map((row: any[]) => row?.[1]).filter(Boolean);
+                        console.error('[Database] messages table columns (PRAGMA table_info)', messageCols);
+                    } catch (pragmaErr) {
+                        console.error('[Database] Failed to read PRAGMA table_info(messages)', pragmaErr);
+                    }
+                }
+                throw err;
+            }
+        };
+
+        // Detect which timestamp column exists in the messages table
+        const detectMessagesTimestampColumn = (): string => {
+            try {
+                const pragmaResult = execAndLog('PRAGMA table_info(messages)');
+                const columns = new Set<string>();
+                pragmaResult?.[0]?.values?.forEach((row: any[]) => {
+                    if (row?.[1] && typeof row[1] === 'string') {
+                        columns.add(row[1]);
+                    }
+                });
+                if (columns.has('sent_at')) return 'sent_at';
+                if (columns.has('date_sent')) return 'date_sent';
+                if (columns.has('received_at')) return 'received_at';
+                return 'sent_at'; // fallback
+            } catch (e) {
+                log('Failed to detect timestamp column in getIndividualStats, using sent_at as fallback', e);
+                return 'sent_at';
+            }
+        };
+
+        const msgTimestampCol = detectMessagesTimestampColumn();
+        log('getIndividualStats: Detected messages timestamp column:', msgTimestampCol);
+        if (shouldDebugDb) {
+            try {
+                const pragma = execAndLog('PRAGMA table_info(messages)');
+                const messageCols = (pragma?.[0]?.values || []).map((row: any[]) => row?.[1]).filter(Boolean);
+                log('getIndividualStats: messages table columns (PRAGMA table_info):', messageCols);
+            } catch {
+                // ignore
+            }
+        }
+
         const getIdsQuery = `SELECT id, serviceId FROM conversations WHERE id = '${userId}' OR serviceId = '${userId}' LIMIT 1`;
         log('getIndividualStats: getIdsQuery', getIdsQuery);
-        const getIdsResult = db.exec(getIdsQuery);
+        const getIdsResult = execAndLog(getIdsQuery);
+
         log('getIndividualStats: getIdsResult', getIdsResult);
         if (!getIdsResult[0] || !getIdsResult[0].values[0]) {
             log(`getIndividualStats: User not found in conversations table for userId=${userId}`);
@@ -1015,15 +1225,17 @@ export async function getIndividualStats(
             return clauses.length ? ` AND ${clauses.join(' AND ')}` : '';
         };
 
-        const totalMessagesQuery = `SELECT COUNT(*) FROM messages WHERE sourceServiceId = '${userServiceId}'${conversationClause('messages')}${dateClauseFor('messages', 'sent_at')}`;
+        const totalMessagesQuery = `SELECT COUNT(*) FROM messages WHERE sourceServiceId = '${userServiceId}'${conversationClause('messages')}${dateClauseFor('messages', msgTimestampCol)}`;
         log('getIndividualStats: totalMessagesQuery', totalMessagesQuery);
-        const totalMessagesResult = db.exec(totalMessagesQuery);
+        const totalMessagesResult = execAndLog(totalMessagesQuery);
+
         log('getIndividualStats: totalMessagesResult', totalMessagesResult);
         const totalMessagesSent = totalMessagesResult[0]?.values[0]?.[0] as number || 0;
 
-        const allTimestampsQuery = `SELECT sent_at FROM messages WHERE sourceServiceId = '${userServiceId}'${conversationClause('messages')}${dateClauseFor('messages', 'sent_at')}`;
+        const allTimestampsQuery = `SELECT ${msgTimestampCol} FROM messages WHERE sourceServiceId = '${userServiceId}'${conversationClause('messages')}${dateClauseFor('messages', msgTimestampCol)}`;
         log('getIndividualStats: allTimestampsQuery', allTimestampsQuery);
-        const timestampsResult = db.exec(allTimestampsQuery);
+        const timestampsResult = execAndLog(allTimestampsQuery);
+
         log('getIndividualStats: timestampsResult', timestampsResult);
         let mostPopularDay = 'N/A';
 
@@ -1043,7 +1255,8 @@ export async function getIndividualStats(
 
         const totalReactionsQuery = `SELECT COUNT(*) FROM reactions WHERE fromId = '${userUUID}'${conversationClause('reactions')}${dateClauseFor('reactions', 'messageReceivedAt')}`;
         log('getIndividualStats: totalReactionsQuery', totalReactionsQuery);
-        const totalReactionsResult = db.exec(totalReactionsQuery);
+        const totalReactionsResult = execAndLog(totalReactionsQuery);
+
         log('getIndividualStats: totalReactionsResult', totalReactionsResult);
         const totalReactionsSent = totalReactionsResult[0]?.values[0]?.[0] as number || 0;
 
@@ -1060,7 +1273,8 @@ export async function getIndividualStats(
         `;
 
         log('getIndividualStats: reactedToMostQuery', reactedToMostQuery);
-        const reactedToMostResult = db.exec(reactedToMostQuery);
+        const reactedToMostResult = execAndLog(reactedToMostQuery);
+
         log('getIndividualStats: reactedToMostResult', reactedToMostResult);
         let reactedToMost = null;
         if (reactedToMostResult[0]?.values[0]) {
@@ -1079,7 +1293,8 @@ export async function getIndividualStats(
             `;
 
             log('getIndividualStats: topEmojiQuery (reactedToMost)', topEmojiQuery);
-            const topEmojiResult = db.exec(topEmojiQuery);
+            const topEmojiResult = execAndLog(topEmojiQuery);
+
             log('getIndividualStats: topEmojiResult (reactedToMost)', topEmojiResult);
             const emoji = topEmojiResult[0]?.values[0]?.[0] as string || '??';
             reactedToMost = { name, count, emoji };
@@ -1098,7 +1313,8 @@ export async function getIndividualStats(
         `;
 
         log('getIndividualStats: receivedMostQuery', receivedMostQuery);
-        const receivedMostResult = db.exec(receivedMostQuery);
+        const receivedMostResult = execAndLog(receivedMostQuery);
+
         log('getIndividualStats: receivedMostResult', receivedMostResult);
         let receivedMostReactionsFrom = null;
         if (receivedMostResult[0]?.values[0]) {
@@ -1117,7 +1333,8 @@ export async function getIndividualStats(
             `;
 
             log('getIndividualStats: topEmojiQuery (receivedMost)', topEmojiQuery);
-            const topEmojiResult = db.exec(topEmojiQuery);
+            const topEmojiResult = execAndLog(topEmojiQuery);
+
             log('getIndividualStats: topEmojiResult (receivedMost)', topEmojiResult);
             const emoji = topEmojiResult[0]?.values[0]?.[0] as string || '??';
             receivedMostReactionsFrom = { name, count, emoji };
@@ -1140,14 +1357,15 @@ export async function getIndividualStats(
             WHERE nr.rn = 1
                 AND m.sourceServiceId = '${userServiceId}'
                 AND m.body IS NOT NULL AND m.body != ''
-                ${conversationClause('m')}${dateClauseFor('m', 'sent_at')}
+                ${conversationClause('m')}${dateClauseFor('m', msgTimestampCol)}
             GROUP BY nr.messageId, m.body
             ORDER BY reaction_count DESC
             LIMIT 1;
         `;
 
         log('getIndividualStats: popularMessageQuery', popularMessageQuery);
-        const popularMessageResult = db.exec(popularMessageQuery);
+        const popularMessageResult = execAndLog(popularMessageQuery);
+
         log('getIndividualStats: popularMessageResult', popularMessageResult);
         let mostPopularMessage = null;
         if (popularMessageResult[0]?.values[0]) {
@@ -1171,8 +1389,10 @@ export async function getIndividualStats(
                 JOIN conversations c ON nr.fromId = c.id
                 WHERE nr.rn = 1;
             `;
+
             log('getIndividualStats: reactionsForMessageQuery', reactionsForMessageQuery);
-            const reactionsForMessageResult = db.exec(reactionsForMessageQuery);
+            const reactionsForMessageResult = execAndLog(reactionsForMessageQuery);
+
             log('getIndividualStats: reactionsForMessageResult', reactionsForMessageResult);
             const reactions = reactionsForMessageResult[0] ? reactionsForMessageResult[0].values.map((row: any) => ({ emoji: row[0], sender: row[1] })) : [];
             mostPopularMessage = { text, reactionCount, reactions };
@@ -1194,7 +1414,7 @@ export async function getIndividualStats(
             mostPopularMessage,
             uniqueReactions: (() => {
                 const uniqueEmojiQuery = `SELECT DISTINCT emoji FROM reactions WHERE fromId = '${userUUID}'${conversationClause('reactions')}${dateClauseFor('reactions', 'messageReceivedAt')}`;
-                const uniqueEmojiResult = db.exec(uniqueEmojiQuery);
+                const uniqueEmojiResult = execAndLog(uniqueEmojiQuery);
                 return uniqueEmojiResult[0]?.values.map((row: any[]) => row[0]) || [];
             })()
         };
@@ -1282,6 +1502,44 @@ async function getConversationParticipantIds(
     dateRange?: { startMs?: number; endMs?: number }
 ): Promise<string[]> {
     const db = await createDatabaseFromBuffer(dbBuffer);
+    const execAndLog = (sql: string) => {
+        try {
+            return db.exec(sql);
+        } catch (err) {
+            console.error('[Database] getConversationParticipantIds SQL execution failed', { sql, err });
+            if (shouldDebugDb) {
+                try {
+                    const pragma = db.exec('PRAGMA table_info(messages)');
+                    const messageCols = (pragma?.[0]?.values || []).map((row: any[]) => row?.[1]).filter(Boolean);
+                    console.error('[Database] messages table columns (PRAGMA table_info)', messageCols);
+                } catch (pragmaErr) {
+                    console.error('[Database] Failed to read PRAGMA table_info(messages)', pragmaErr);
+                }
+            }
+            throw err;
+        }
+    };
+
+    // Detect which timestamp column exists in the messages table
+    const detectMessagesTimestampColumn = (): string => {
+        try {
+            const pragmaResult = execAndLog('PRAGMA table_info(messages)');
+            const columns = new Set<string>();
+            pragmaResult?.[0]?.values?.forEach((row: any[]) => {
+                if (row?.[1] && typeof row[1] === 'string') {
+                    columns.add(row[1]);
+                }
+            });
+            if (columns.has('sent_at')) return 'sent_at';
+            if (columns.has('date_sent')) return 'date_sent';
+            if (columns.has('received_at')) return 'received_at';
+            return 'sent_at'; // fallback
+        } catch (e) {
+            return 'sent_at';
+        }
+    };
+
+    const msgTimestampCol = detectMessagesTimestampColumn();
 
     const inClause = (ids: string[]) => ids.map(id => `'${id}'`).join(',');
     const conversationClause = (column = 'conversationId') => {
@@ -1304,9 +1562,10 @@ async function getConversationParticipantIds(
         FROM messages
         WHERE sourceServiceId IS NOT NULL
         ${conversationClause('conversationId')}
-        ${dateClauseFor('sent_at')}
+        ${dateClauseFor(msgTimestampCol)}
     `;
-    const msgResults = db.exec(messageSql);
+    const msgResults = execAndLog(messageSql);
+
     msgResults?.[0]?.values?.forEach(([id]: any[]) => {
         if (typeof id === 'string' && id) ids.add(id);
     });
@@ -1318,7 +1577,8 @@ async function getConversationParticipantIds(
         ${conversationClause('conversationId')}
         ${dateClauseFor('messageReceivedAt')}
     `;
-    const reactFromResults = db.exec(reactFromSql);
+    const reactFromResults = execAndLog(reactFromSql);
+
     reactFromResults?.[0]?.values?.forEach(([id]: any[]) => {
         if (typeof id === 'string' && id) ids.add(id);
     });
@@ -1330,7 +1590,8 @@ async function getConversationParticipantIds(
         ${conversationClause('conversationId')}
         ${dateClauseFor('messageReceivedAt')}
     `;
-    const reactToResults = db.exec(reactToSql);
+    const reactToResults = execAndLog(reactToSql);
+
     reactToResults?.[0]?.values?.forEach(([id]: any[]) => {
         if (typeof id === 'string' && id) ids.add(id);
     });

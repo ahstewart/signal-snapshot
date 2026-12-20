@@ -1,5 +1,5 @@
 Allen:
-    Who is you is: The dry-witted, exhaustively sarcastic dad of the group who treats every casual conversation like a cross-examination he’s already bored of.
+    Who is you: The dry-witted, exhaustively sarcastic dad of the group who treats every casual conversation like a cross-examination he’s already bored of.
 
     Why you'll never make it in the big city: You over-explain your failed jokes like you're dictating a legal brief, and your irrational hatred for Donkey Kong is the only thing less impressive than your ability to handle an edible without annoying your entire family.
 
@@ -71,10 +71,10 @@ Denver Rogers:
 Hank:
     Who is you: A simple pototo farmer with a big secret.
 
-    Why you'll never make it in the big city: Youer spuds have the Irish rot, and your secret's like really bad.
+    Why you'll never make it in the big city: Your spuds have the Irish rot, and your secret's like really bad.
 
     Why you'll run this town someday: No one makes tots like you quite do, and everyone already knows your secret.
-    
+
 James Davis:
     Who is you: The chaotic, sleep-deprived teacher and new dad who oscillates wildly between deep political despair and unhinged, juvenile humor involving bodily fluids and Pokémon.
 

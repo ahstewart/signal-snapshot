@@ -198,6 +198,28 @@ const AppLayout: React.FC<AppLayoutProps> = ({
                   >
                     Change Database
                   </Button>
+
+                  <Button
+                    variant="contained"
+                    color="primary"
+                    onClick={() => setExportOpen(true)}
+                    sx={{
+                      ml: 1,
+                      backgroundColor: 'white',
+                      color: 'primary.main',
+                      '&:hover': {
+                        backgroundColor: '#f5f5f5',
+                        boxShadow:
+                          '0px 2px 4px -1px rgba(0,0,0,0.2), 0px 4px 5px 0px rgba(0,0,0,0.14), 0px 1px 10px 0px rgba(0,0,0,0.12)',
+                      },
+                      textTransform: 'none',
+                      fontWeight: 500,
+                      fontSize: { xs: '0.75rem', sm: '0.875rem' },
+                      px: { xs: 1, sm: 2 },
+                    }}
+                  >
+                    Export
+                  </Button>
                 </>
               )}
             </Box>

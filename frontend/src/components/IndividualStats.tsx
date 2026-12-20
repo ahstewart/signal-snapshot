@@ -192,28 +192,24 @@ const IndividualStats: React.FC<IndividualStatsProps> = ({
                 {renderKpiCard('Most Popular Day', data.mostPopularDay)}
                 {renderKpiCard('Total Reactions Sent', data.totalReactionsSent)}
 
-                {(data.reactedToMost || data.receivedMostReactionsFrom) && (
-                  <Grid container spacing={3} justifyContent="center" alignItems="center" sx={{ mt: 2 }}>
-                    {data.reactedToMost && (
-                      <Grid item xs={12} md={6} lg={4} sx={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-                        <Paper sx={{ p: 2, textAlign: 'center', background: 'linear-gradient(135deg, #f4f7fa 70%, #e3ecf7 100%)', boxShadow: 3, borderRadius: 3, border: '1px solid #d6e0ef', width: '100%' }}>
-                          <Typography variant="h6" color="text.secondary">Reacted To Most</Typography>
-                          <Typography variant="h4">{data.reactedToMost.name}</Typography>
-                          <Typography variant="body1" color="text.secondary">{data.reactedToMost.count} times</Typography>
-                          <Typography variant="h5" sx={{ mt: 1 }}>{data.reactedToMost.emoji}</Typography>
-                        </Paper>
-                      </Grid>
-                    )}
-                    {data.receivedMostReactionsFrom && (
-                      <Grid item xs={12} md={6} lg={4} sx={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
-                        <Paper sx={{ p: 2, textAlign: 'center', background: 'linear-gradient(135deg, #f4f7fa 70%, #e3ecf7 100%)', boxShadow: 3, borderRadius: 3, border: '1px solid #d6e0ef', width: '100%' }}>
-                          <Typography variant="h6" color="text.secondary">Received Most Reactions From</Typography>
-                          <Typography variant="h4">{data.receivedMostReactionsFrom.name}</Typography>
-                          <Typography variant="body1" color="text.secondary">{data.receivedMostReactionsFrom.count} times</Typography>
-                          <Typography variant="h5" sx={{ mt: 1 }}>{data.receivedMostReactionsFrom.emoji}</Typography>
-                        </Paper>
-                      </Grid>
-                    )}
+                {data.reactedToMost && (
+                  <Grid item xs={12} sm={4}>
+                    <Paper sx={{ p: { xs: 1.5, md: 2 }, textAlign: 'center', background: 'linear-gradient(135deg, #f4f7fa 70%, #e3ecf7 100%)', boxShadow: 3, borderRadius: 3, border: '1px solid #d6e0ef' }}>
+                      <Typography variant="h6" color="text.secondary" sx={{ fontSize: { xs: '0.875rem', md: '1rem' } }}>Reacted To Most</Typography>
+                      <Typography variant="h4" sx={{ fontSize: { xs: '1.75rem', md: '2.125rem' } }}>{data.reactedToMost.name}</Typography>
+                      <Typography variant="body1" color="text.secondary" sx={{ fontSize: { xs: '0.875rem', md: '1rem' } }}>{data.reactedToMost.count} times</Typography>
+                      <Typography variant="h5" sx={{ mt: 1 }}>{data.reactedToMost.emoji}</Typography>
+                    </Paper>
+                  </Grid>
+                )}
+                {data.receivedMostReactionsFrom && (
+                  <Grid item xs={12} sm={4}>
+                    <Paper sx={{ p: { xs: 1.5, md: 2 }, textAlign: 'center', background: 'linear-gradient(135deg, #f4f7fa 70%, #e3ecf7 100%)', boxShadow: 3, borderRadius: 3, border: '1px solid #d6e0ef' }}>
+                      <Typography variant="h6" color="text.secondary" sx={{ fontSize: { xs: '0.875rem', md: '1rem' } }}>Received Most Reactions From</Typography>
+                      <Typography variant="h4" sx={{ fontSize: { xs: '1.75rem', md: '2.125rem' } }}>{data.receivedMostReactionsFrom.name}</Typography>
+                      <Typography variant="body1" color="text.secondary" sx={{ fontSize: { xs: '0.875rem', md: '1rem' } }}>{data.receivedMostReactionsFrom.count} times</Typography>
+                      <Typography variant="h5" sx={{ mt: 1 }}>{data.receivedMostReactionsFrom.emoji}</Typography>
+                    </Paper>
                   </Grid>
                 )}
               </Grid>

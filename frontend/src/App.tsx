@@ -1,39 +1,88 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom';
-import { Box, CircularProgress, Alert } from '@mui/material';
+import React, { useState, useEffect } from 'react';
+import { Routes, Route, Navigate, useNavigate, useLocation, useParams } from 'react-router-dom';
 import ProgressDialog from './components/ProgressDialog';
 import Dashboard from './components/Dashboard';
 import IndividualStats from './components/IndividualStats';
 import SummaryPage from './components/SummaryPage';
 import OneOnOnesPage from './components/OneOnOnesPage';
+
 import AppLayout from './components/layout/AppLayout';
 import './App.css';
 import { AnalyticsData, IndividualStatsData, loadDatabase, loadIndividualStats, loadUsers, User } from './utils/database';
 import * as gtag from './gtag';
 import { STATIC_SNAPSHOT } from './utils/staticSnapshot';
 
+const HARDCODED_SNAPSHOT_ID = '953c51df-299b-482d-a417-063640626354';
+
+const SnapshotRoute: React.FC<{
+  dbBuffer: ArrayBuffer | null;
+  currentDbName: string;
+  onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
+  error: string | null;
+  loading: boolean;
+  originalAnalyticsData: AnalyticsData | null;
+  analyticsData: AnalyticsData | null;
+  selectedConversationIds: string[];
+  setSelectedConversationIds: React.Dispatch<React.SetStateAction<string[]>>;
+  users: User[];
+  selectedUser: string;
+  setSelectedUser: React.Dispatch<React.SetStateAction<string>>;
+  statsData: IndividualStatsData | null;
+}> = ({
+  dbBuffer,
+  currentDbName,
+  onFileChange,
+  error,
+  loading,
+  originalAnalyticsData,
+  analyticsData,
+  selectedConversationIds,
+  setSelectedConversationIds,
+  users,
+  selectedUser,
+  setSelectedUser,
+  statsData,
+}) => {
+  const { snapshotId } = useParams();
+  const basePath = snapshotId ? `/s/${snapshotId}` : '/s';
+
+  return (
+    <AppLayout
+      dbBuffer={dbBuffer}
+      currentDbName={currentDbName}
+      onFileChange={onFileChange}
+      error={error}
+      loading={loading}
+      showWelcome={false}
+      onCloseWelcome={() => {}}
+      originalAnalyticsData={originalAnalyticsData}
+      basePath={basePath}
+    />
+  );
+};
+
 function App() {
-  const [file, setFile] = useState<File | null>(null);
   const [dbBuffer, setDbBuffer] = useState<ArrayBuffer | null>(null);
   const [dbKey, setDbKey] = useState<string | undefined>(undefined);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [currentDbName, setCurrentDbName] = useState<string>('No database loaded');
+
   const [progress, setProgress] = useState(0);
   const [progressMessage, setProgressMessage] = useState('');
   const [showProgress, setShowProgress] = useState(false);
-  
+
   // Analytics State
   const [analyticsData, setAnalyticsData] = useState<AnalyticsData | null>(null);
   const [originalAnalyticsData, setOriginalAnalyticsData] = useState<AnalyticsData | null>(null);
   const [initialDataLoaded, setInitialDataLoaded] = useState(false);
   const [users, setUsers] = useState<User[]>([]);
   const [selectedConversationIds, setSelectedConversationIds] = useState<string[]>([]);
-  
+
   // Individual Stats State
   const [selectedUser, setSelectedUser] = useState<string>('');
   const [statsData, setStatsData] = useState<IndividualStatsData | null>(null);
-  
+
   // Snapshot Data State
   const [staticIndividualStats, setStaticIndividualStats] = useState<Record<string, IndividualStatsData> | null>(null);
 
@@ -42,7 +91,14 @@ function App() {
 
   const navigate = useNavigate();
   const location = useLocation();
-  const isSnapshotMode = location.pathname.startsWith('/snapshot');
+  const isSnapshotMode = location.pathname.startsWith('/s/');
+
+  const filteredUsersForIndividualStats = React.useMemo(() => {
+    if (!isSnapshotMode) return users;
+    const keys = new Set(Object.keys(staticIndividualStats || {}));
+    if (keys.size === 0) return users;
+    return users.filter(u => keys.has(u.id) || (!!u.fromId && keys.has(u.fromId)));
+  }, [isSnapshotMode, users, staticIndividualStats]);
 
   // Handle Snapshot Mode Initialization
   useEffect(() => {
@@ -55,7 +111,7 @@ function App() {
         setAnalyticsData(STATIC_SNAPSHOT.analytics);
         setOriginalAnalyticsData(STATIC_SNAPSHOT.analytics);
         setUsers(STATIC_SNAPSHOT.users);
-        
+
         // Load pre-calculated individual stats from snapshot
         setStaticIndividualStats(STATIC_SNAPSHOT.individualStats || {});
 
@@ -80,12 +136,12 @@ function App() {
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
     const selectedFile = e.target.files?.[0] ?? null;
     if (!selectedFile) return;
-    setFile(selectedFile);
     setCurrentDbName(selectedFile.name);
     setError(null);
     setShowProgress(true);
     setProgress(0);
     setProgressMessage('Reading file...');
+
     try {
       const buffer = await selectedFile.arrayBuffer();
       setDbBuffer(buffer);
@@ -266,9 +322,9 @@ function App() {
     fetchStats();
   }, [dbBuffer, dbKey, selectedUser, isSnapshotMode, staticIndividualStats, users]);
 
-  const progressDialog = useMemo(() => (
+  const progressDialog = (
     <ProgressDialog open={showProgress} progress={progress} message={progressMessage} title="Processing Database" />
-  ), [showProgress, progress, progressMessage]);
+  );
 
   useEffect(() => {
     gtag.pageview(location.pathname + location.search);
@@ -282,26 +338,56 @@ function App() {
         <Route path="/app" element={<Navigate to="/app/summary" replace />} />
         
         {/* SNAPSHOT ROUTES */}
-        <Route 
-          path="/snapshot" 
+        <Route path="/snapshot/*" element={<Navigate to={`/s/${HARDCODED_SNAPSHOT_ID}/groupchats`} replace />} />
+        <Route
+          path="/s/:snapshotId/*"
           element={
-            <AppLayout 
+            <SnapshotRoute
               dbBuffer={dbBuffer}
               currentDbName={currentDbName}
               onFileChange={handleFileChange}
               error={error}
               loading={loading}
-              showWelcome={false}
-              onCloseWelcome={() => setShowWelcome(false)}
               originalAnalyticsData={originalAnalyticsData}
-              basePath="/snapshot"
+              analyticsData={analyticsData}
+              selectedConversationIds={selectedConversationIds}
+              setSelectedConversationIds={setSelectedConversationIds}
+              users={users}
+              selectedUser={selectedUser}
+              setSelectedUser={setSelectedUser}
+              statsData={statsData}
             />
           }
         >
           <Route index element={<Navigate to="groupchats" replace />} />
-          <Route path="groupchats" element={<Dashboard data={analyticsData} loading={loading} error={error} selectedConversationIds={selectedConversationIds} onConversationSelect={setSelectedConversationIds} users={users} selectedUser={selectedUser} onUserSelect={setSelectedUser} />} />
-          {/* New Route for Individual Stats in Snapshot Mode */}
-          <Route path="individual" element={<IndividualStats data={statsData} loading={loading} error={error} users={users} selectedUser={selectedUser} onUserSelect={setSelectedUser} />} />
+          <Route
+            path="groupchats"
+            element={
+              <Dashboard
+                data={analyticsData}
+                loading={loading}
+                error={error}
+                selectedConversationIds={selectedConversationIds}
+                onConversationSelect={setSelectedConversationIds}
+                users={users}
+                selectedUser={selectedUser}
+                onUserSelect={setSelectedUser}
+              />
+            }
+          />
+          <Route
+            path="individual"
+            element={
+              <IndividualStats
+                data={statsData}
+                loading={loading}
+                error={error}
+                users={filteredUsersForIndividualStats}
+                selectedUser={selectedUser}
+                onUserSelect={setSelectedUser}
+              />
+            }
+          />
           <Route path="*" element={<Navigate to="groupchats" replace />} />
         </Route>
 

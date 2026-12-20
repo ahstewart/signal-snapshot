@@ -135,6 +135,8 @@ export function createDashboardHtml(
         const EmotionRankings = ({ title, subtitle, data, scoreLabel, totalReactsLabel }) => {
             if (!data || data.length === 0) return null;
 
+            const hasRawRate = data.some((u) => u && u.rawRate !== undefined && u.rawRate !== null);
+
             return (
                 <Box sx={{ mt: 4 }}>
                     <Typography variant="h5" gutterBottom sx={{ fontSize: { xs: '1.25rem', md: '1.5rem' } }}>{title}</Typography>
@@ -146,6 +148,9 @@ export function createDashboardHtml(
                                     <TableRow>
                                         <TableCell sx={{ fontWeight: 'bold' }}>User</TableCell>
                                         <TableCell align="right" sx={{ fontWeight: 'bold' }}>{totalReactsLabel}</TableCell>
+                                        {hasRawRate && (
+                                            <TableCell align="right" sx={{ fontWeight: 'bold' }}>Raw Rate</TableCell>
+                                        )}
                                         <TableCell align="right" sx={{ fontWeight: 'bold' }}>Rate</TableCell>
                                         <TableCell align="right" sx={{ fontWeight: 'bold' }}>{scoreLabel}</TableCell>
                                     </TableRow>
@@ -155,6 +160,11 @@ export function createDashboardHtml(
                                         <TableRow key={user.name}>
                                             <TableCell component="th" scope="row">{user.name}</TableCell>
                                             <TableCell align="right">{user.totalReacts}</TableCell>
+                                            {hasRawRate && (
+                                                <TableCell align="right">
+                                                    {typeof user.rawRate === 'number' ? user.rawRate.toFixed(3) : ''}
+                                                </TableCell>
+                                            )}
                                             <TableCell align="right">{user.rate.toFixed(3)}</TableCell>
                                             <TableCell align="right">{user.score.toFixed(3)}</TableCell>
                                         </TableRow>

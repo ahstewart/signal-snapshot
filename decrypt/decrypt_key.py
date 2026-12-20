@@ -9,7 +9,6 @@ import sys
 import tkinter as tk
 from tkinter import ttk, scrolledtext
 from Crypto.Cipher import AES
-import PySimpleGUI as sg
 
 def get_appdata_path():
     """Gets the path to AppData\Roaming or AppData\Local."""
