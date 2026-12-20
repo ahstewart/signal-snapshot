@@ -7,12 +7,17 @@ import SummaryPage from './components/SummaryPage';
 import OneOnOnesPage from './components/OneOnOnesPage';
 import FilterBar from './components/FilterBar';
 import AppLayout from './components/layout/AppLayout';
+import ImportPanel from './components/ImportPanel';
+import MergeDialog from './components/MergeDialog';
+import SourcesDialog from './components/SourcesDialog';
+import type { MergeCandidate } from './core/merge';
 import './App.css';
-import type { AnalyticsData, Conversation, Filters, IndividualStatsData, User } from './core/types';
+import type { AnalyticsData, Conversation, Filters, IndividualStatsData, SourceInfo, User } from './core/types';
 import { defaultTimeZone } from './core/time';
 import { STATIC_SNAPSHOT } from './utils/staticSnapshot';
 import { type Period, periodRange, yearsBetween } from './utils/period';
-import { getAnalyticsClient, progressProxy, transfer } from './worker/client';
+import { pickSource } from './utils/pickSource';
+import { getAnalyticsClient, progressProxy } from './worker/client';
 
 const HARDCODED_SNAPSHOT_ID = '953c51df-299b-482d-a417-063640626354';
 
@@ -27,7 +32,7 @@ const SnapshotRoute: React.FC<{ error: string | null; loading: boolean; analytic
     <AppLayout
       hasData
       currentDbName="Shared Snapshot"
-      onFileChange={async () => {}}
+      onOpenSources={() => {}}
       error={error}
       loading={loading}
       showWelcome={false}
@@ -77,6 +82,9 @@ function App() {
   const [selectedUser, setSelectedUser] = useState<string>('');
   const [statsData, setStatsData] = useState<IndividualStatsData | null>(null);
   const [selectedDirectId, setSelectedDirectId] = useState<string | null>(null);
+  const [sources, setSources] = useState<SourceInfo[]>([]);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [merge, setMerge] = useState<{ autoMerged: MergeCandidate[]; suggestions: MergeCandidate[] } | null>(null);
 
   // Legacy static snapshot (Phase 3 replaces this with encrypted snapshot bundles).
   const [staticIndividualStats, setStaticIndividualStats] = useState<Record<string, IndividualStatsData> | null>(null);
@@ -106,42 +114,75 @@ function App() {
     }
   }, [location.pathname, isSnapshotMode]);
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>): Promise<void> => {
-    const file = e.target.files?.[0] ?? null;
-    if (!file) return;
+  const refreshAfterDataChange = async () => {
+    const client = await getAnalyticsClient();
+    const [range, srcs] = await Promise.all([client.dataRange(), client.sources()]);
+    setYears(yearsBetween(range.minSentAt, range.maxSentAt, timeZone));
+    setSources(srcs);
+    setCurrentDbName(srcs.length === 1 ? srcs[0].label : `${srcs.length} sources`);
+    setHasData(srcs.length > 0);
+    setDataVersion((v) => v + 1);
+  };
+
+  /** Import dropped/picked files as a new source (the first import replaces nothing). */
+  const importFiles = async (files: File[], folderName?: string) => {
     setError(null);
+    setSourcesOpen(false);
     setShowProgress(true);
     setProgress(0);
-    setProgressMessage('Reading file…');
+    setProgressMessage('Reading…');
     try {
-      const buffer = await file.arrayBuffer();
+      const source = await pickSource(files, folderName);
       const client = await getAnalyticsClient();
-      await client.importSignalDesktopDb(
-        transfer(buffer),
-        file.name,
-        true,
-        progressProxy((p, m) => {
-          setProgress(p);
-          setProgressMessage(m);
-        }),
-      );
-      const range = await client.dataRange();
-      setYears(yearsBetween(range.minSentAt, range.maxSentAt, timeZone));
-      setCurrentDbName(file.name);
-      setSelectedConversationIds([]);
-      setSelectedUser('');
-      setStatsData(null);
-      setSelectedDirectId(null);
-      setHasData(true);
-      setDataVersion((v) => v + 1);
+      const onProgress = progressProxy((p, m) => {
+        setProgress(p);
+        setProgressMessage(m);
+      });
+      const outcome =
+        source.kind === 'json-export'
+          ? await client.importJsonExport(source.file, source.label, !hasData, onProgress)
+          : await client.importSignalDesktopDb(source.file, source.label, !hasData, onProgress);
+      if (!hasData) {
+        setSelectedConversationIds([]);
+        setSelectedUser('');
+        setStatsData(null);
+        setSelectedDirectId(null);
+      }
+      await refreshAfterDataChange();
+      if (outcome.suggestions.length || outcome.autoMerged.length) setMerge({ autoMerged: outcome.autoMerged, suggestions: outcome.suggestions });
       setShowWelcome(false);
-      navigate('/app/summary');
+      if (!location.pathname.startsWith('/app/') || location.pathname === '/app/') navigate('/app/summary');
     } catch (err) {
-      setError(`Couldn't load ${file.name}: ${errorMessage(err)}`);
+      setError(errorMessage(err));
     } finally {
       setShowProgress(false);
-      e.target.value = '';
     }
+  };
+
+  const applyMerges = async (accepted: MergeCandidate[]) => {
+    setMerge(null);
+    if (!accepted.length) return;
+    const client = await getAnalyticsClient();
+    await client.mergeConversations(accepted.map((m) => ({ fromId: m.fromId, intoId: m.intoId })));
+    setSelectedConversationIds((ids) => ids.map((id) => accepted.find((m) => m.fromId === id)?.intoId ?? id));
+    await refreshAfterDataChange();
+  };
+
+  const startOver = async () => {
+    const client = await getAnalyticsClient();
+    await client.reset();
+    setSourcesOpen(false);
+    setSelectedConversationIds([]);
+    setSelectedUser('');
+    setStatsData(null);
+    setSelectedDirectId(null);
+    setSummaryData(null);
+    setAnalyticsData(null);
+    setConversations([]);
+    setUsers([]);
+    setPeriod({ kind: 'all' });
+    await refreshAfterDataChange();
+    setCurrentDbName('No data loaded');
   };
 
   // Conversations, overview and people for the current period.
@@ -216,6 +257,8 @@ function App() {
   return (
     <>
       <ProgressDialog open={showProgress} progress={progress} message={progressMessage} title="Processing your data" />
+      <MergeDialog open={!!merge} suggestions={merge?.suggestions ?? []} autoMerged={merge?.autoMerged ?? []} onDone={applyMerges} />
+      <SourcesDialog open={sourcesOpen} sources={sources} onClose={() => setSourcesOpen(false)} onAddFiles={importFiles} onStartOver={startOver} />
       <Routes>
         <Route path="/" element={<Navigate to="/app/summary" replace />} />
         <Route path="/app" element={<Navigate to="/app/summary" replace />} />
@@ -230,7 +273,7 @@ function App() {
               <Dashboard
                 data={analyticsData}
                 loading={loading}
-                error={error}
+                error={null}
                 conversations={[]}
                 selectedConversationIds={selectedConversationIds}
                 onConversationSelect={setSelectedConversationIds}
@@ -243,7 +286,7 @@ function App() {
               <IndividualStats
                 data={statsData}
                 loading={loading}
-                error={error}
+                error={null}
                 users={filteredUsersForIndividualStats}
                 selectedUser={selectedUser}
                 onUserSelect={setSelectedUser}
@@ -260,7 +303,8 @@ function App() {
             <AppLayout
               hasData={hasData}
               currentDbName={currentDbName}
-              onFileChange={handleFileChange}
+              onOpenSources={() => setSourcesOpen(true)}
+              emptyState={<ImportPanel onFiles={importFiles} />}
               error={error}
               loading={loading}
               showWelcome={showWelcome}
@@ -273,14 +317,14 @@ function App() {
           }
         >
           <Route index element={<Navigate to="summary" replace />} />
-          <Route path="summary" element={<SummaryPage data={summaryData} loading={loading && !summaryData} error={error} users={users} />} />
+          <Route path="summary" element={<SummaryPage data={summaryData} loading={loading && !summaryData} error={null} users={users} />} />
           <Route
             path="groupchats"
             element={
               <Dashboard
                 data={analyticsData}
                 loading={!analyticsData && hasData}
-                error={error}
+                error={null}
                 conversations={groupConversations}
                 selectedConversationIds={selectedConversationIds}
                 onConversationSelect={setSelectedConversationIds}
@@ -301,7 +345,7 @@ function App() {
           />
           <Route
             path="individual"
-            element={<IndividualStats data={statsData} loading={false} error={error} users={users} selectedUser={selectedUser} onUserSelect={setSelectedUser} />}
+            element={<IndividualStats data={statsData} loading={false} error={null} users={users} selectedUser={selectedUser} onUserSelect={setSelectedUser} />}
           />
         </Route>
         <Route path="*" element={<Navigate to="/app/summary" replace />} />

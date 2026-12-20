@@ -46,7 +46,10 @@ import {
 interface AppLayoutProps {
   hasData: boolean;
   currentDbName: string;
-  onFileChange: (e: React.ChangeEvent<HTMLInputElement>) => Promise<void>;
+  /** Opens the data-sources dialog (add another export, start over). */
+  onOpenSources: () => void;
+  /** Shown in place of the pages when no data is loaded (the import panel). */
+  emptyState?: React.ReactNode;
   error: string | null;
   loading: boolean;
   children?: React.ReactNode;
@@ -61,14 +64,13 @@ interface AppLayoutProps {
   basePath?: string;
 }
 
-const UPLOAD_ACCEPT = '.db,.sqlite,.sqlite3';
-
 const drawerWidth = 240;
 
 const AppLayout: React.FC<AppLayoutProps> = ({
   hasData,
   currentDbName,
-  onFileChange,
+  onOpenSources,
+  emptyState,
   error,
   loading,
   children,
@@ -207,34 +209,22 @@ const AppLayout: React.FC<AppLayoutProps> = ({
                     </Typography>
                   </Tooltip>
 
-                  <input
-                    type="file"
-                    accept={UPLOAD_ACCEPT}
-                    onChange={onFileChange}
-                    style={{ display: 'none' }}
-                    id="change-db-input"
-                    key={currentDbName}
-                  />
                   <Button
                     variant="contained"
                     color="primary"
-                    onClick={() => document.getElementById('change-db-input')?.click()}
+                    onClick={onOpenSources}
                     sx={{
                       ml: 2,
                       backgroundColor: 'white',
                       color: 'primary.main',
-                      '&:hover': {
-                        backgroundColor: '#f5f5f5',
-                        boxShadow:
-                          '0px 2px 4px -1px rgba(0,0,0,0.2), 0px 4px 5px 0px rgba(0,0,0,0.14), 0px 1px 10px 0px rgba(0,0,0,0.12)',
-                      },
+                      '&:hover': { backgroundColor: '#f5f5f5' },
                       textTransform: 'none',
                       fontWeight: 500,
                       fontSize: { xs: '0.75rem', sm: '0.875rem' },
                       px: { xs: 1, sm: 2 },
                     }}
                   >
-                    Change Database
+                    Data sources
                   </Button>
 
                   <Button
@@ -350,8 +340,8 @@ const AppLayout: React.FC<AppLayoutProps> = ({
           <Box sx={{ maxWidth: 1200, mx: 'auto', py: 2, px: 1, textAlign: 'center', display: 'flex', flexDirection: { xs: 'column', md: 'row' }, gap: 3, alignItems: 'stretch', justifyContent: 'center' }}>
             {[
               { title: "What is it?", content: "A web tool that generates custom data visualizations from your Signal conversations." },
-              { title: "How does it work?", content: `You upload your Signal data file directly to the app. The app processes it in your browser. Signal's core tenet is privacy, you'll first have to decrypt your Signal database before uploading it. A tool to facilitate this can be found <a href="https://github.com/ahstewart/signal-decrypt" target="_blank" rel="noopener noreferrer">here</a>.` },
-              { title: "Is it secure?", content: `<strong>Absolutely.</strong> This app runs entirely in your browser—your data never leaves your device. Want to make sure? Press F12 while using the app and monitor the network tab. You'll notice that no requests are being made. This app's code is also open source, feel free to <a href="https://github.com/ahstewart/signal-snapshot" target="_blank" rel="noopener noreferrer">check it out on GitHub</a>.` }
+              { title: "How does it work?", content: `In Signal, use Settings → Chats → Export chat history, then drop the exported folder into this page. Your browser reads it locally. Nothing is uploaded, and you don't need to decrypt anything.` },
+              { title: "Is it secure?", content: `<strong>Absolutely.</strong> This app runs entirely in your browser—your data never leaves your device. Want to make sure? Press F12 while using the app and watch the network tab: the page only loads its own files from this site, and nothing is ever sent anywhere. A strict Content-Security-Policy makes the browser block any attempt to contact another server. This app's code is also open source, feel free to <a href="https://github.com/ahstewart/signal-snapshot" target="_blank" rel="noopener noreferrer">check it out on GitHub</a>.` }
             ].map((section, idx) => (
               <Box key={section.title} sx={{ flex: 1, minWidth: 0, bgcolor: '#fafdff', borderRadius: 4, boxShadow: 2, p: 3, display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
                 <Typography variant="h6" sx={{ color: '#0057b8', fontWeight: 600, mt: 1, mb: 1 }}>{section.title}</Typography>
@@ -420,14 +410,14 @@ const AppLayout: React.FC<AppLayoutProps> = ({
               <ListItem disablePadding>
                 <ListItemButton 
                   onClick={() => {
-                    document.getElementById('change-db-input')?.click();
+                    onOpenSources();
                     setMobileDrawerOpen(false);
                   }}
                 >
                   <ListItemIcon>
                     <DashboardIcon />
                   </ListItemIcon>
-                  <ListItemText primary="Change Data Source" />
+                  <ListItemText primary="Data sources" />
                 </ListItemButton>
               </ListItem>
               <ListItem disablePadding>
@@ -462,23 +452,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
       >
         {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
         
-        {!hasData && !loading && !isSnapshotMode && (
-          <Box sx={{ textAlign: 'center', mt: { xs: 5, md: 10 } }}>
-             <Button 
-               variant="contained" 
-               onClick={() => document.getElementById('db-upload')?.click()} 
-               sx={{ 
-                 height: { xs: '45px', md: '50px' }, 
-                 width: { xs: '90%', sm: '300px' }, 
-                 fontSize: { xs: '1rem', md: '1.1rem' },
-                 maxWidth: '300px'
-               }}
-             >
-                Upload Your Signal Data
-             </Button>
-             <input type="file" id="db-upload" accept={UPLOAD_ACCEPT} style={{ display: 'none' }} onChange={onFileChange} />
-          </Box>
-        )}
+        {!hasData && !loading && !isSnapshotMode && <Box sx={{ mt: { xs: 3, md: 6 } }}>{emptyState}</Box>}
 
         {!isSnapshotMode && filterBar}
         {children || <Outlet />}

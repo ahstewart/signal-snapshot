@@ -5,6 +5,8 @@
  */
 import type { Database, SqlJsStatic } from 'sql.js';
 import { importSignalDesktopSqlite, type ImportResult } from './importers/signalDesktopSqlite';
+import { currentSelfId, importSignalJsonExport, type JsonImportResult } from './importers/signalJsonExport';
+import { findMergeCandidates, mergeConversations, type MergeCandidate } from './merge';
 import { computeAnalytics, computeDirectChatStats, computeIndividualStats, listConversations, listUsers, registerTimeFunctions } from './metrics';
 import { CANONICAL_SCHEMA } from './schema';
 import { all, scalar } from './sql';
@@ -42,6 +44,26 @@ export class Engine {
 
   importSignalDesktopDb(bytes: Uint8Array, label: string, onProgress?: ProgressCallback): ImportResult {
     return importSignalDesktopSqlite(this.SQL, this.db, bytes, { sourceId: this.nextSourceId(), label, onProgress });
+  }
+
+  /** Import Signal's "Export chat history" main.jsonl, given as a stream of lines. */
+  importSignalJsonExport(lines: AsyncIterable<string> | Iterable<string>, label: string): Promise<JsonImportResult> {
+    return importSignalJsonExport(this.db, lines, { sourceId: this.nextSourceId(), label, knownSelfId: currentSelfId(this.db) });
+  }
+
+  /**
+   * After importing source `sourceId`: merge its group chats into matching ones from other sources
+   * when shared messages prove they're the same chat, and return weaker matches for the user to confirm.
+   */
+  reconcile(sourceId: number): { autoMerged: MergeCandidate[]; suggestions: MergeCandidate[] } {
+    const candidates = findMergeCandidates(this.db, sourceId);
+    const autoMerged = candidates.filter((c) => c.certain);
+    for (const c of autoMerged) mergeConversations(this.db, c.fromId, c.intoId);
+    return { autoMerged, suggestions: candidates.filter((c) => !c.certain) };
+  }
+
+  mergeConversations(fromId: string, intoId: string) {
+    mergeConversations(this.db, fromId, intoId);
   }
 
   sources(): SourceInfo[] {

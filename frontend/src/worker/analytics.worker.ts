@@ -9,6 +9,8 @@
 import * as Comlink from 'comlink';
 import initSqlJs from 'sql.js';
 import { Engine } from '../core/engine';
+import { linesFromBlob } from '../core/importers/signalJsonExport';
+import type { MergeCandidate } from '../core/merge';
 import type { CustomAwardDef, Filters, ProgressCallback } from '../core/types';
 
 let enginePromise: Promise<Engine> | null = null;
@@ -28,10 +30,35 @@ const api = {
   },
 
   /** Import a plaintext Signal Desktop database. `replace` clears all previously loaded sources. */
-  async importSignalDesktopDb(bytes: ArrayBuffer, label: string, replace: boolean, onProgress?: ProgressCallback) {
+  async importSignalDesktopDb(file: Blob, label: string, replace: boolean, onProgress?: ProgressCallback): Promise<ImportOutcome> {
+    const e = await engine();
+    onProgress?.(2, 'Reading database…');
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    if (replace) e.reset();
+    const res = e.importSignalDesktopDb(bytes, label, onProgress);
+    return { sourceId: res.sourceId, messages: res.messages, ...e.reconcile(res.sourceId) };
+  },
+
+  /** Import Signal's "Export chat history" main.jsonl, streamed from the File (never fully copied). */
+  async importJsonExport(file: Blob, label: string, replace: boolean, onProgress?: ProgressCallback): Promise<ImportOutcome> {
     const e = await engine();
     if (replace) e.reset();
-    return e.importSignalDesktopDb(new Uint8Array(bytes), label, onProgress);
+    let lastPct = -1;
+    const lines = linesFromBlob(file, (read) => {
+      const pct = Math.min(95, Math.floor((read / Math.max(file.size, 1)) * 95));
+      if (pct !== lastPct) {
+        lastPct = pct;
+        onProgress?.(pct, 'Importing messages…');
+      }
+    });
+    const res = await e.importSignalJsonExport(lines, label);
+    onProgress?.(97, 'Matching chats across sources…');
+    return { sourceId: res.sourceId, messages: res.messages, ...e.reconcile(res.sourceId) };
+  },
+
+  async mergeConversations(pairs: { fromId: string; intoId: string }[]) {
+    const e = await engine();
+    for (const p of pairs) e.mergeConversations(p.fromId, p.intoId);
   },
 
   async reset() {
@@ -66,6 +93,13 @@ const api = {
     return (await engine()).directChatStats(conversationId, filters);
   },
 };
+
+export interface ImportOutcome {
+  sourceId: number;
+  messages: number;
+  autoMerged: MergeCandidate[];
+  suggestions: MergeCandidate[];
+}
 
 export type AnalyticsWorkerApi = typeof api;
 

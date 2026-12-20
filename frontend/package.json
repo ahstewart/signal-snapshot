@@ -23,7 +23,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "fixture": "node scripts/make-fixture-db.cjs",
+    "fixture": "node scripts/make-fixture-db.cjs && node scripts/make-fixture-export.cjs",
     "predeploy": "npm run build",
     "deploy": "gh-pages -d build"
   },

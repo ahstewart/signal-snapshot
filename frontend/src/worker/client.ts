@@ -32,6 +32,3 @@ export function getAnalyticsClient(): Promise<AnalyticsClient> {
 
 /** Wrap a progress callback so the worker can call it across the boundary. */
 export const progressProxy = (cb: ProgressCallback) => Comlink.proxy(cb);
-
-/** Transfer (not copy) an ArrayBuffer to the worker. */
-export const transfer = <T extends ArrayBuffer>(buf: T) => Comlink.transfer(buf, [buf]);
