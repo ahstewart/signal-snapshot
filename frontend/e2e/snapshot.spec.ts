@@ -68,7 +68,10 @@ test('previews a Wrapped, publishes it as an encrypted link and opens it', async
   // Encrypted: none of the people's names or the title appear in the published file.
   expect(bytes.includes(Buffer.from('Test Wrapped'))).toBe(false);
 
-  const url = await page.locator('input[readonly]').inputValue();
+  // Made on a local copy, so the link points at the published site; open it against the test server instead.
+  const published = await page.locator('input[readonly]').inputValue();
+  expect(published).toMatch(/^https:\/\/ahstewart\.github\.io\/signal-snapshot\/#\/w\//);
+  const url = published.replace(/^https:\/\/[^#]+/, `${ORIGIN}/`);
   expect(url).toContain(`#/w/${file.replace('.snap', '')}/`);
   try {
     const fresh = await page.context().newPage();

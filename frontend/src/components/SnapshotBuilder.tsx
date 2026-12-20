@@ -63,6 +63,12 @@ const download = (data: BlobPart, name: string, type: string) => {
   URL.revokeObjectURL(url);
 };
 
+/** Links made on a local copy (npm start / preview) point at the published site, where the .snap will live. */
+const shareBase = () =>
+  /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname) && import.meta.env.VITE_SITE_URL
+    ? import.meta.env.VITE_SITE_URL
+    : `${window.location.origin}${window.location.pathname}`;
+
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'snapshot';
 
 /** Builder for shareable "Wrapped" snapshots. Everything happens locally; exporting produces files. */
@@ -173,7 +179,7 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
     const id = newSnapshotId();
     const { bytes, key } = await encryptSnapshot(b.bundle);
     download(bytes as BlobPart, `${id}.snap`, 'application/octet-stream');
-    setLink({ url: `${window.location.origin}${window.location.pathname}#/w/${id}/${key}`, file: `${id}.snap` });
+    setLink({ url: `${shareBase()}#/w/${id}/${key}`, file: `${id}.snap` });
   };
 
   const downloadFile = async () => {
