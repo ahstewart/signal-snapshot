@@ -1,28 +1,120 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Box, Button, IconButton, Typography } from '@mui/material';
-import { Image as ImageIcon } from '@mui/icons-material';
+import { Image as ImageIcon, InfoOutlined as InfoIcon } from '@mui/icons-material';
 import type { SnapshotBundle } from '../core/snapshot/types';
 import { GRADIENTS } from './format';
 import { saveCardImage } from './shareCard';
-import { buildPersonalCards, buildStoryCards, isCompact, snapshotYear, type StoryCard } from './storyCards';
+import { buildPersonalCards, buildStoryCards, cardLayout, isCompact, snapshotYear, type CardItem, type StoryCard } from './storyCards';
 
 export { buildStoryCards, type StoryCard } from './storyCards';
 
-const Big: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <Typography sx={{ fontWeight: 900, fontSize: { xs: '2.6rem', md: '4rem' }, lineHeight: 1.05, my: 1, overflowWrap: 'anywhere' }}>{children}</Typography>
-);
+/** The card's topic, as a small pill above the headline. */
 const Label: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <Typography sx={{ textTransform: 'uppercase', letterSpacing: 2, fontWeight: 700, opacity: 0.85, fontSize: { xs: '0.8rem', md: '0.95rem' } }}>
+  <Box
+    sx={{
+      alignSelf: 'flex-start',
+      px: 1.5,
+      py: 0.5,
+      borderRadius: 999,
+      bgcolor: 'rgba(255,255,255,0.2)',
+      textTransform: 'uppercase',
+      letterSpacing: 1.5,
+      fontWeight: 700,
+      fontSize: { xs: '0.72rem', md: '0.8rem' },
+      textShadow: 'none',
+    }}
+  >
     {children}
-  </Typography>
+  </Box>
 );
-const Line: React.FC<{ children: React.ReactNode; compact?: boolean }> = ({ children, compact }) => (
-  <Typography sx={{ fontSize: compact ? { xs: '0.98rem', md: '1.15rem' } : { xs: '1.15rem', md: '1.4rem' }, fontWeight: 600, my: compact ? 0.25 : 0.5 }}>
-    {children}
-  </Typography>
+const Big: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <Typography sx={{ fontWeight: 900, fontSize: { xs: '2.6rem', md: '3.8rem' }, lineHeight: 1.05, mt: 2, overflowWrap: 'anywhere' }}>{children}</Typography>
 );
-const SectionTitle: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <Typography sx={{ mt: 2, mb: 0.5, textTransform: 'uppercase', letterSpacing: 1.5, fontWeight: 800, fontSize: '0.8rem', opacity: 0.8 }}>{children}</Typography>
+const Caption: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <Typography sx={{ fontWeight: 500, fontSize: { xs: '1.2rem', md: '1.45rem' }, opacity: 0.92, mt: 0.5 }}>{children}</Typography>
+);
+
+const MEDAL = ['#ffd54f', '#e8eaf0', '#ffb380'];
+
+/** One detail line: a ranked row, a labelled fact or a plain sentence. */
+const Item: React.FC<{ item: CardItem; compact: boolean }> = ({ item, compact }) => {
+  const py = compact ? 0.6 : 1;
+  if (item.kind === 'ranked') {
+    const medal = item.rank <= 3 ? MEDAL[item.rank - 1] : undefined;
+    return (
+      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py }}>
+        <Box
+          sx={{
+            flexShrink: 0,
+            width: 28,
+            height: 28,
+            borderRadius: '50%',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '0.8rem',
+            fontWeight: 800,
+            bgcolor: medal ?? 'rgba(255,255,255,0.18)',
+            color: medal ? '#3b2a00' : 'inherit',
+          }}
+        >
+          {item.rank}
+        </Box>
+        <Typography sx={{ flex: 1, minWidth: 0, fontWeight: 700, fontSize: compact ? '1rem' : '1.1rem' }} noWrap>
+          {item.name}
+        </Typography>
+        <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
+          <Typography sx={{ fontWeight: 600, fontSize: compact ? '0.95rem' : '1.05rem', lineHeight: 1.2 }}>{item.value}</Typography>
+          {item.detail && <Typography sx={{ fontSize: '0.78rem', opacity: 0.75, lineHeight: 1.2 }}>{item.detail}</Typography>}
+        </Box>
+      </Box>
+    );
+  }
+  if (item.kind === 'fact') {
+    return (
+      <Box sx={{ py }}>
+        <Typography sx={{ textTransform: 'uppercase', letterSpacing: 1, fontWeight: 700, fontSize: '0.7rem', opacity: 0.72 }}>{item.label}</Typography>
+        <Typography sx={{ fontWeight: 600, fontSize: compact ? '1rem' : '1.1rem', lineHeight: 1.3 }}>
+          {item.value}
+          {item.detail && (
+            <Typography component="span" sx={{ fontWeight: 400, opacity: 0.78, ml: 0.75, fontSize: '0.9em' }}>
+              {item.detail}
+            </Typography>
+          )}
+        </Typography>
+      </Box>
+    );
+  }
+  return <Typography sx={{ py, fontWeight: 400, fontSize: compact ? '1rem' : '1.08rem', lineHeight: 1.45 }}>{item.text}</Typography>;
+};
+
+/** The detail lines on a darker panel, one row each, separated by hairlines. */
+const Panel: React.FC<{ items: CardItem[]; sections: { title: string; items: CardItem[] }[]; compact: boolean }> = ({ items, sections, compact }) => {
+  const rows = (list: CardItem[]) =>
+    list.map((it, k) => (
+      <Box key={k} sx={{ borderTop: k ? '1px solid rgba(255,255,255,0.14)' : 'none' }}>
+        <Item item={it} compact={compact} />
+      </Box>
+    ));
+  return (
+    <Box sx={{ mt: 3, px: 2, py: compact ? 1 : 1.5, borderRadius: 3, bgcolor: 'rgba(0,0,0,0.2)', textShadow: 'none' }}>
+      {rows(items)}
+      {sections.map((sec) => (
+        <Box key={sec.title} sx={{ mt: items.length ? 1.5 : 0, pt: items.length ? 1.5 : 0, borderTop: items.length ? '1px solid rgba(255,255,255,0.35)' : 'none' }}>
+          <Typography sx={{ textTransform: 'uppercase', letterSpacing: 1.5, fontWeight: 800, fontSize: '0.72rem', opacity: 0.8, mb: 0.5 }}>{sec.title}</Typography>
+          {rows(sec.items)}
+        </Box>
+      ))}
+    </Box>
+  );
+};
+
+/** What the card measures, set apart at the bottom. */
+const Note: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', mt: 3, pt: 1.5, borderTop: '1px solid rgba(255,255,255,0.35)' }}>
+    <InfoIcon sx={{ fontSize: '1.05rem', mt: '2px', opacity: 0.85 }} />
+    <Typography sx={{ fontWeight: 400, fontSize: { xs: '0.85rem', md: '0.92rem' }, lineHeight: 1.45, opacity: 0.92 }}>{children}</Typography>
+  </Box>
 );
 
 /** An emoji on a coloured disc, or the creator's uploaded picture. */
@@ -121,6 +213,7 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
 
   const card = cards[i];
   const compact = isCompact(card);
+  const layout = cardLayout(card);
   return (
     <Box
       data-testid="story"
@@ -136,7 +229,7 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
         borderRadius: { xs: 0, md: 4 },
         overflow: 'hidden',
         color: 'white',
-        textShadow: '0 1px 8px rgba(0,0,0,0.28)',
+        textShadow: '0 1px 6px rgba(0,0,0,0.25)',
         background: GRADIENTS[i % GRADIENTS.length],
         cursor: 'pointer',
         userSelect: 'none',
@@ -152,25 +245,14 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
         <Label>{card.label}</Label>
         {card.picture && <Portrait picture={card.picture} />}
         {card.big && <Big>{card.big}</Big>}
-        {card.lines.map((l, k) => (
-          <Line key={k} compact={compact}>
-            {l}
-          </Line>
-        ))}
-        {card.sections?.map((sec) => (
-          <React.Fragment key={sec.title}>
-            <SectionTitle>{sec.title}</SectionTitle>
-            {sec.lines.map((l, k) => (
-              <Line key={k} compact={compact}>
-                {l}
-              </Line>
-            ))}
-          </React.Fragment>
-        ))}
+        {layout.caption && <Caption>{layout.caption}</Caption>}
+        {card.custom
+          ? layout.items.map((it, k) => <Item key={k} item={it} compact={compact} />)
+          : (layout.items.length > 0 || layout.sections.length > 0) && <Panel items={layout.items} sections={layout.sections} compact={compact} />}
         {card.quote && (
-          <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.7rem', md: '2.2rem' }, lineHeight: 1.25, mt: 2 }}>“{card.quote}”</Typography>
+          <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.7rem', md: '2.2rem' }, lineHeight: 1.25, mt: 3 }}>“{card.quote}”</Typography>
         )}
-        {card.note && <Typography sx={{ mt: 2, opacity: 0.88, fontSize: { xs: '0.9rem', md: '1rem' } }}>{card.note}</Typography>}
+        {card.note && <Note>{card.note}</Note>}
         {card.custom?.()}
         {i === 0 && <Typography sx={{ mt: 4, opacity: 0.8 }}>Tap to continue →</Typography>}
       </Box>

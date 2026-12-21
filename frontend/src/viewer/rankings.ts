@@ -17,14 +17,14 @@ export interface RankingDef {
 }
 
 const MIN = ' Only people who sent at least 50 messages are ranked.';
-const PER_100 = ' Ranked by how many they got per 100 messages they sent (in brackets).' + MIN;
+const PER_100 = ' Ranked by how many they got per 100 messages they sent (the small number under each total).' + MIN;
 
 export const RANKING_DEFS: RankingDef[] = [
   {
     key: 'funniestUsers',
     title: '😂 Funniest',
     unit: 'laughs',
-    note: '😂 and 🤣 reactions from other people. Ranked by laughs per 100 of their messages that got at least one laugh (in brackets), so it rewards jokes that make several people laugh.' + MIN,
+    note: '😂 and 🤣 reactions from other people. Ranked by laughs per 100 of their messages that got at least one laugh (the small number under each total), so it rewards jokes that make several people laugh.' + MIN,
     inStory: true,
   },
   {
@@ -59,7 +59,7 @@ export const RANKING_DEFS: RankingDef[] = [
     key: 'mostRandyUsers',
     title: '🍆 Most randy',
     unit: 'eggplants given',
-    note: '🍆 reactions they handed out to other people. Ranked by how many they gave per 100 messages they sent (in brackets).' + MIN,
+    note: '🍆 reactions they handed out to other people. Ranked by how many they gave per 100 messages they sent (the small number under each total).' + MIN,
     inStory: false,
   },
 ];

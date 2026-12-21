@@ -33,6 +33,61 @@ export interface StoryCard {
 /** Long lists (rankings, everyone's words) use a smaller line size so they fit on a phone. */
 export const isCompact = (c: StoryCard) => c.lines.length + (c.sections ?? []).reduce((n, s) => n + s.lines.length + 1, 0) > 7;
 
+/**
+ * One line of a card, read for display: a ranked row ("#1  Ann: 120 laughs (12 per 100)"), a
+ * labelled fact ("Busiest day: 3 March, with 412 messages.") or a plain sentence. The card data stays
+ * plain strings; this only decides how the screen and the PNG show them.
+ */
+export type CardItem =
+  | { kind: 'ranked'; rank: number; name: string; value: string; detail?: string }
+  | { kind: 'fact'; label: string; value: string; detail?: string }
+  | { kind: 'text'; text: string };
+
+/** "Ann (12 given)" -> ["Ann", "12 given"]; a trailing full stop is dropped. */
+function splitDetail(v: string): [string, string | undefined] {
+  const m = /^(.+?)\s+\(([^()]+)\)\.?$/u.exec(v);
+  return m ? [m[1], m[2]] : [v, undefined];
+}
+
+export function parseCardLine(line: string): CardItem {
+  // "#2 night owl (of 7)"
+  const badge = /^#(\d+)\s+([^:]+?)\s+\(of (\d+)\)$/u.exec(line);
+  if (badge) return { kind: 'ranked', rank: Number(badge[1]), name: badge[2], value: `of ${badge[3]}` };
+  // "#1  Ann: 1,234 (23%)", "#2  Ann & Bob: 88". Names start with a capital or a non-letter, which
+  // keeps sentences like "#1 for longest streak: …" out.
+  const ranked = /^#(\d+)\s+((?!\p{Ll}).+?):\s+(.+)$/u.exec(line);
+  if (ranked && !ranked[3].includes(': ')) {
+    const [value, detail] = splitDetail(ranked[3]);
+    return { kind: 'ranked', rank: Number(ranked[1]), name: ranked[2], value, detail };
+  }
+  const fact = /^([^:]{1,28}):\s+(.+)$/u.exec(line);
+  if (fact && !fact[2].includes(': ')) {
+    const [value, detail] = splitDetail(fact[2]);
+    return { kind: 'fact', label: fact[1], value, detail };
+  }
+  return { kind: 'text', text: line };
+}
+
+export interface CardLayout {
+  /** The words that finish the big number or name ("messages", "peak hour"). */
+  caption?: string;
+  items: CardItem[];
+  sections: { title: string; items: CardItem[] }[];
+}
+
+/** How a card is laid out: headline caption, then the detail items and sections. */
+export function cardLayout(card: StoryCard): CardLayout {
+  const lines = [...card.lines];
+  let caption: string | undefined;
+  const first = lines[0];
+  if (card.big && first && !first.includes(':') && (/^[\p{Ll}\d]/u.test(first) || first.length <= 40)) caption = lines.shift();
+  return {
+    caption,
+    items: lines.map(parseCardLine),
+    sections: (card.sections ?? []).map((s) => ({ title: s.title, items: s.lines.map(parseCardLine) })),
+  };
+}
+
 /** "2026" when the snapshot covers a single calendar year, else null. */
 export function snapshotYear(b: SnapshotBundle): string | null {
   const year = (ms: number) => new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: b.meta.timeZone }).format(ms);
@@ -184,7 +239,7 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
       key: 'emojis',
       label: "The group's favourite reactions",
       big: a.reactions.top_emojis.slice(0, 3).map((e) => e.emoji).join(' '),
-      lines: a.reactions.top_emojis.slice(0, 5).map((e) => `${e.emoji} × ${fmtNum(e.count)}`),
+      lines: a.reactions.top_emojis.slice(0, 5).map((e, i) => `#${i + 1}  ${e.emoji}: ${fmtNum(e.count)}`),
     });
   }
 

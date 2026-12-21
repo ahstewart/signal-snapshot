@@ -1,4 +1,4 @@
-import { isCompact, type StoryCard } from './storyCards';
+import { cardLayout, isCompact, type CardItem, type StoryCard } from './storyCards';
 import { GRADIENTS } from './format';
 
 /**
@@ -79,6 +79,145 @@ function drawPortrait(ctx: CanvasRenderingContext2D, picture: NonNullable<StoryC
   ctx.restore();
 }
 
+type Ctx = CanvasRenderingContext2D;
+/** Something drawn top to bottom: its height, and how to draw it at y. */
+type Block = { h: number; draw: (y: number) => void };
+
+const MEDAL = ['#ffd54f', '#e8eaf0', '#ffb380'];
+const INNER = W - PAD * 2;
+const PANEL_PAD = 40;
+
+function roundRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+/** Cut `text` with an ellipsis so it fits `max`. */
+function ellipsize(ctx: Ctx, text: string, max: number): string {
+  if (ctx.measureText(text).width <= max) return text;
+  let t = text;
+  while (t.length > 1 && ctx.measureText(`${t}…`).width > max) t = t.slice(0, -1);
+  return `${t}…`;
+}
+
+function textBlock(ctx: Ctx, text: string, font: string, size: number, width: number, x: number, alpha = 1, lh = 1.25, upper = false): Block {
+  ctx.font = font;
+  const lines = wrap(ctx, upper ? text.toUpperCase() : text, width);
+  return {
+    h: lines.length * size * lh,
+    draw: (y) => {
+      ctx.font = font;
+      ctx.globalAlpha = alpha;
+      lines.forEach((l, k) => ctx.fillText(l, x, y + k * size * lh + (size * (lh - 1)) / 2));
+      ctx.globalAlpha = 1;
+    },
+  };
+}
+
+/** One detail line inside the panel. */
+function itemBlock(ctx: Ctx, item: CardItem, compact: boolean, x: number, width: number): Block {
+  const size = compact ? 40 : 46;
+  if (item.kind === 'ranked') {
+    const h = (item.detail ? 1.75 : 1.3) * size + 20;
+    return {
+      h,
+      draw: (y) => {
+        const mid = y + h / 2;
+        const medal = item.rank <= 3 ? MEDAL[item.rank - 1] : undefined;
+        ctx.beginPath();
+        ctx.arc(x + 28, mid, 28, 0, Math.PI * 2);
+        ctx.fillStyle = medal ?? 'rgba(255,255,255,0.18)';
+        ctx.fill();
+        ctx.fillStyle = medal ? '#3b2a00' : '#fff';
+        ctx.font = `800 30px ${FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(item.rank), x + 28, mid + 1);
+        ctx.fillStyle = '#fff';
+        ctx.textAlign = 'right';
+        ctx.font = `600 ${size - 4}px ${FONT}`;
+        const valueW = ctx.measureText(item.value).width;
+        let detailW = 0;
+        if (item.detail) {
+          ctx.fillText(item.value, x + width, mid - size * 0.38);
+          ctx.font = `400 ${Math.round(size * 0.68)}px ${FONT}`;
+          ctx.globalAlpha = 0.75;
+          ctx.fillText(item.detail, x + width, mid + size * 0.45);
+          detailW = ctx.measureText(item.detail).width;
+          ctx.globalAlpha = 1;
+        } else {
+          ctx.fillText(item.value, x + width, mid);
+        }
+        ctx.textAlign = 'left';
+        ctx.font = `700 ${size}px ${FONT}`;
+        ctx.fillText(ellipsize(ctx, item.name, width - 56 - 24 - Math.max(valueW, detailW) - 24), x + 56 + 24, mid);
+        ctx.textBaseline = 'top';
+      },
+    };
+  }
+  if (item.kind === 'fact') {
+    const label = textBlock(ctx, item.label, `700 28px ${FONT}`, 28, width, x, 0.72, 1.2, true);
+    const valueText = item.detail ? `${item.value}  ${item.detail}` : item.value;
+    const value = textBlock(ctx, valueText, `600 ${size}px ${FONT}`, size, width, x, 1, 1.25);
+    return { h: label.h + 6 + value.h + 20, draw: (y) => (label.draw(y + 10), value.draw(y + 10 + label.h + 6)) };
+  }
+  const t = textBlock(ctx, item.text, `400 ${size}px ${FONT}`, size, width, x, 1, 1.4);
+  return { h: t.h + 20, draw: (y) => t.draw(y + 10) };
+}
+
+/** The dark panel with the card's detail rows, separated by hairlines. */
+function panelBlock(ctx: Ctx, items: CardItem[], sections: { title: string; items: CardItem[] }[], compact: boolean): Block | null {
+  if (!items.length && !sections.length) return null;
+  const x = PAD + PANEL_PAD;
+  const width = INNER - PANEL_PAD * 2;
+  const parts: { h: number; draw: (y: number) => void }[] = [];
+  const hairline = (alpha: number, gap: number) =>
+    parts.push({
+      h: gap,
+      draw: (y) => {
+        ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+        ctx.fillRect(x, y + gap / 2 - 1, width, 2);
+        ctx.fillStyle = '#fff';
+      },
+    });
+  items.forEach((it, k) => {
+    if (k) hairline(0.14, 2);
+    parts.push(itemBlock(ctx, it, compact, x, width));
+  });
+  for (const sec of sections) {
+    if (parts.length) hairline(0.35, 40);
+    parts.push(textBlock(ctx, sec.title, `800 28px ${FONT}`, 28, width, x, 0.8, 1.4, true));
+    sec.items.forEach((it, k) => {
+      if (k) hairline(0.14, 2);
+      parts.push(itemBlock(ctx, it, compact, x, width));
+    });
+  }
+  const inner = parts.reduce((n, p) => n + p.h, 0);
+  const h = inner + PANEL_PAD;
+  return {
+    h,
+    draw: (y) => {
+      ctx.save();
+      ctx.shadowColor = 'transparent';
+      roundRect(ctx, PAD, y, INNER, h, 36);
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      let cy = y + PANEL_PAD / 2;
+      for (const p of parts) {
+        p.draw(cy);
+        cy += p.h;
+      }
+      ctx.restore();
+    },
+  };
+}
+
 export function renderCard(card: StoryCard, index: number, title: string, image?: HTMLImageElement): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = W;
@@ -90,65 +229,107 @@ export function renderCard(card: StoryCard, index: number, title: string, image?
   stops.forEach((c, k) => g.addColorStop(stops.length === 1 ? 0 : k / (stops.length - 1), c));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#fff';
+  ctx.textBaseline = 'top';
 
-  // Lay out first, then centre the block vertically.
-  type Row = { text: string; font: string; alpha: number; gap: number; size: number; picture?: true };
-  const rows: Row[] = [];
-  const add = (text: string, weight: number, size: number, alpha: number, gap: number, upper = false) => {
-    const font = `${weight} ${size}px ${FONT}`;
-    ctx.font = font;
-    wrap(ctx, upper ? text.toUpperCase() : text, W - PAD * 2).forEach((t, k) => rows.push({ text: t, font, alpha, gap: k === 0 ? gap : 0, size }));
-  };
-  add(card.label, 700, 40, 0.85, 0, true);
-  if (card.picture) rows.push({ text: '', font: '', alpha: 1, gap: 40, size: PORTRAIT / 1.2, picture: true });
+  const layout = cardLayout(card);
+  const compact = isCompact(card);
+  const blocks: Block[] = [];
+  const gap = (h: number) => blocks.push({ h, draw: () => undefined });
+
+  // The topic, as a pill.
+  ctx.font = `700 34px ${FONT}`;
+  const pillText = ellipsize(ctx, card.label.toUpperCase(), INNER - 48);
+  const pillW = ctx.measureText(pillText).width + 48;
+  blocks.push({
+    h: 60,
+    draw: (y) => {
+      ctx.save();
+      ctx.shadowColor = 'transparent';
+      roundRect(ctx, PAD, y, pillW, 60, 30);
+      ctx.fillStyle = 'rgba(255,255,255,0.2)';
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = `700 34px ${FONT}`;
+      ctx.fillText(pillText, PAD + 24, y + 12);
+      ctx.restore();
+    },
+  });
+  if (card.picture) {
+    gap(40);
+    blocks.push({ h: PORTRAIT, draw: (y) => (ctx.save(), drawPortrait(ctx, card.picture!, PAD, y, image), ctx.restore()) });
+  }
   if (card.big) {
     // Shrink long names until they fit on at most two lines.
     let size = 150;
     ctx.font = `900 ${size}px ${FONT}`;
-    while (size > 64 && wrap(ctx, card.big, W - PAD * 2).length > 2) {
+    while (size > 64 && wrap(ctx, card.big, INNER).length > 2) {
       size -= 8;
       ctx.font = `900 ${size}px ${FONT}`;
     }
-    add(card.big, 900, size, 1, 24);
+    gap(32);
+    blocks.push(textBlock(ctx, card.big, `900 ${size}px ${FONT}`, size, INNER, PAD, 1, 1.08));
   }
-  const compact = isCompact(card);
-  const lineSize = compact ? 44 : 52;
-  const lineGap = compact ? 6 : 12;
-  card.lines.forEach((l, k) => add(l, 600, lineSize, 1, k === 0 ? 32 : lineGap));
-  for (const sec of card.sections ?? []) {
-    add(sec.title, 800, 34, 0.8, 40, true);
-    sec.lines.forEach((l, k) => add(l, 600, lineSize, 1, k === 0 ? 10 : lineGap));
+  if (layout.caption) {
+    gap(8);
+    blocks.push(textBlock(ctx, layout.caption, `500 56px ${FONT}`, 56, INNER, PAD, 0.92));
   }
-  if (card.quote) add(`“${card.quote}”`, 800, 66, 1, 40);
-  if (card.note) add(card.note, 400, 38, 0.88, 40);
+  const panel = panelBlock(ctx, layout.items, layout.sections, compact);
+  if (panel) {
+    gap(56);
+    blocks.push(panel);
+  }
+  if (card.quote) {
+    gap(48);
+    blocks.push(textBlock(ctx, `“${card.quote}”`, `800 66px ${FONT}`, 66, INNER, PAD, 1, 1.25));
+  }
+  if (card.note) {
+    const note = textBlock(ctx, card.note, `400 36px ${FONT}`, 36, INNER - 60, PAD + 60, 0.92, 1.4);
+    gap(56);
+    blocks.push({
+      h: 32 + note.h,
+      draw: (y) => {
+        ctx.save();
+        ctx.shadowColor = 'transparent';
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fillRect(PAD, y, INNER, 2);
+        ctx.restore();
+        // An "i" in a circle, like the screen's info icon.
+        const cx = PAD + 20;
+        const cy = y + 32 + 25;
+        ctx.save();
+        ctx.globalAlpha = 0.85;
+        ctx.strokeStyle = '#fff';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 18, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.font = `700 24px ${FONT}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('i', cx, cy + 1);
+        ctx.restore();
+        note.draw(y + 32);
+      },
+    });
+  }
 
-  const lineHeight = (r: Row) => r.size * 1.2 + r.gap;
-  const total = rows.reduce((s, r) => s + lineHeight(r), 0);
-  let y = Math.max(PAD + 120, (H - total) / 2);
-  ctx.fillStyle = '#fff';
-  ctx.textBaseline = 'top';
-  // Keeps white text readable on the light gradients.
-  ctx.shadowColor = 'rgba(0,0,0,0.28)';
-  ctx.shadowBlur = 14;
+  // Lay out first, then centre the block vertically (keeping clear of the title).
+  const total = blocks.reduce((n, b) => n + b.h, 0);
+  let y = Math.max(PAD + 110, (H - total) / 2);
+  // Keeps white headline text readable on the light gradients; the panel draws without it.
+  ctx.shadowColor = 'rgba(0,0,0,0.25)';
+  ctx.shadowBlur = 12;
   ctx.shadowOffsetY = 2;
-  for (const r of rows) {
-    y += r.gap;
-    if (r.picture && card.picture) {
-      ctx.save();
-      drawPortrait(ctx, card.picture, PAD, y, image);
-      ctx.restore();
-      y += PORTRAIT;
-      continue;
-    }
-    ctx.font = r.font;
-    ctx.globalAlpha = r.alpha;
-    ctx.fillText(r.text, PAD, y);
-    y += r.size * 1.2;
+  for (const b of blocks) {
+    b.draw(y);
+    y += b.h;
   }
 
   ctx.globalAlpha = 0.8;
   ctx.font = `700 36px ${FONT}`;
-  ctx.fillText(title, PAD, PAD, W - PAD * 2);
+  ctx.textBaseline = 'top';
+  ctx.fillText(title, PAD, PAD, INNER);
   ctx.globalAlpha = 0.7;
   ctx.font = `500 32px ${FONT}`;
   ctx.textBaseline = 'bottom';

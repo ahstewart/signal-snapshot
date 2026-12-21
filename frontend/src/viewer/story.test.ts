@@ -7,7 +7,7 @@ import { loadSql } from '../core/testing/signalDb';
 import { ANIMALS, assignPersonas, UNITS, WISDOM } from '../components/personas';
 import { personFeatures, type PersonFeatures } from './personStats';
 import { compareToGroup } from './compare';
-import { buildPersonalCards, buildStoryCards } from './storyCards';
+import { buildPersonalCards, buildStoryCards, cardLayout, parseCardLine } from './storyCards';
 
 /** The Wrapped story's structure: welcome, separate messages/reactions, runner-ups, rankings, a few awards. */
 let engine: Engine;
@@ -236,3 +236,28 @@ describe('Compared to the group', () => {
     expect(lows.find((c) => c.key === 'given')!.line).toMatch(/^Fewest reactions given: 0 reactions, against an average of/);
   });
 });
+
+describe('card layout', () => {
+  it('reads ranked rows, facts and sentences', () => {
+    expect(parseCardLine('#1  Ann Lee: 1,234 laughs (12 per 100)')).toEqual({ kind: 'ranked', rank: 1, name: 'Ann Lee', value: '1,234 laughs', detail: '12 per 100' });
+    expect(parseCardLine('#3  Ann & Bob: 88')).toEqual({ kind: 'ranked', rank: 3, name: 'Ann & Bob', value: '88', detail: undefined });
+    expect(parseCardLine('#2 night owl (of 7)')).toEqual({ kind: 'ranked', rank: 2, name: 'night owl', value: 'of 7' });
+    expect(parseCardLine('Most generous: Ann (12 given)')).toEqual({ kind: 'fact', label: 'Most generous', value: 'Ann', detail: '12 given' });
+    expect(parseCardLine('Busiest day: 3 March, with 412 messages.')).toEqual({ kind: 'fact', label: 'Busiest day', value: '3 March, with 412 messages.', detail: undefined });
+    expect(parseCardLine('#1 for longest streak: 32 days in a row, 4.3× the group average.').kind).toBe('fact');
+    expect(parseCardLine('Ann: 930 messages. Everyone else: 145 messages on average.')).toEqual({
+      kind: 'text',
+      text: 'Ann: 930 messages. Everyone else: 145 messages on average.',
+    });
+    expect(parseCardLine("That's 12 a day.")).toEqual({ kind: 'text', text: "That's 12 a day." });
+  });
+
+  it('lifts the words that finish the headline into a caption', () => {
+    const l = cardLayout({ key: 'm', label: 'Together you sent', big: '9,000', lines: ['messages', "That's 12 a day.", 'Busiest day: 3 March'] });
+    expect(l.caption).toBe('messages');
+    expect(l.items.map((i) => i.kind)).toEqual(['text', 'fact']);
+    expect(cardLayout({ key: 'c', label: 'Top chatters', lines: ['#1  Ann: 5 (50%)'] }).caption).toBeUndefined();
+    expect(cardLayout({ key: 'u', label: 'Unit', big: 'Andre', lines: ['A very long blurb about why this person got this unit, really.'] }).caption).toBeUndefined();
+  });
+});
+
