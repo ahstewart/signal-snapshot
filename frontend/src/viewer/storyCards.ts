@@ -9,6 +9,7 @@ import { awardAmount } from '../utils/awardText';
 import { fmtDay, fmtHour, fmtNum, fmtRange } from './format';
 import { per100, RANKING_DEFS } from './rankings';
 import { badgesFor, busiestMonth, conversationPairs, fmtMonth, fmtShortMonth, longestSilence, longestStreak, monthlyMvps, ordinalBadge, talksMostWith } from './insights';
+import { compareToGroup, COMPARE_MIN_MESSAGES, fmtRatio } from './compare';
 import { isImageDataUrl, personFeatures } from './personStats';
 
 /** A story card as plain data, so the same card renders on screen and as a PNG share image. */
@@ -281,6 +282,8 @@ export function buildPersonalCards(bundle: SnapshotBundle, personId: string): St
     });
   }
 
+  out.push(...comparisonCards(bundle, personId, person.name));
+
   const won = Object.values(a.awards ?? {}).filter((w) => w.winnerId === personId || w.coWinnerId === personId);
   const badges = badgesFor(bundle, personId).map(ordinalBadge);
   out.push(
@@ -319,4 +322,49 @@ export function buildPersonalCards(bundle: SnapshotBundle, personId: string): St
     out.push({ key: 'me-wisdom', label: `Words of wisdom for ${year ? Number(year) + 1 : 'the year ahead'}`, lines: [], quote: persona.wisdom });
   }
   return out;
+}
+
+/** "Where Ann stands out" (their single most extreme stat) and "Ann vs the group" (the next few). */
+function comparisonCards(bundle: SnapshotBundle, personId: string, name: string): StoryCard[] {
+  const all = compareToGroup(bundle, personId);
+  // The headline needs an exact rank (the emoji share has none), and awards get the next card to themselves.
+  const head = all.find((c) => c.direction === 'high' && c.key !== 'emoji' && c.key !== 'awards');
+  const note = `Averages are for everyone else in the chat. Rates and percentages only count people with at least ${COMPARE_MIN_MESSAGES} messages.`;
+  if (!head && all.length) return [{ key: 'me-compare', label: `${name} vs the group`, lines: all.slice(0, 5).map((c) => c.line), note }];
+  if (!head) {
+    return [
+      {
+        key: 'me-standout',
+        label: `Where ${name} stands out`,
+        big: 'Nowhere',
+        lines: [`${name} didn't top or bottom a single chart this year. Perfectly balanced, as all things should be.`],
+      },
+    ];
+  }
+  const standing =
+    head.of >= 10 && !head.tied
+      ? `Top ${Math.max(1, Math.round((head.rank / head.of) * 100))}% of the chat.`
+      : `${head.tied ? 'Joint ' : ''}#${head.rank} of ${head.of} in the chat.`;
+  const cards: StoryCard[] = [
+    {
+      key: 'me-standout',
+      label: `Where ${name} stands out`,
+      big: Number.isFinite(head.ratio) ? fmtRatio(head.ratio) : `#${head.rank}`,
+      lines: [
+        Number.isFinite(head.ratio) ? `the group average for ${head.noun}` : `for ${head.noun}, and nobody else has any`,
+        `${name}: ${head.mine}. Everyone else: ${head.others} on average.`,
+        standing,
+      ],
+    },
+  ];
+  const rest = all.filter((c) => c !== head).slice(0, 5);
+  if (rest.length) {
+    cards.push({
+      key: 'me-compare',
+      label: `${name} vs the group`,
+      lines: rest.map((c) => c.line),
+      note,
+    });
+  }
+  return cards;
 }

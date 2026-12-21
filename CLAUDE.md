@@ -119,7 +119,8 @@ or link to it (whoever owns it now controls those links).
     pure and unit-tested), `shareCard.ts` (PNG via Canvas 2D), `ExploreView` (+ `CubeExplorer`
     filters) and `rankings.ts` (ranking titles/notes shared by story and Explore). `ui.tsx` holds the
     coloured `Section`/`Tiles`/`Stat` blocks both pages use. The story ends by asking "Who are you?"
-    and then shows that person's cards (`buildPersonalCards`). Optional spirit units, animal
+    and then shows that person's cards (`buildPersonalCards`), including how they compare to everyone
+    else (`compare.ts`: most extreme stats vs. the others' average, #1/#2 or last only, ties say "Joint"). Optional spirit units, animal
     doppelgängers and words of wisdom come from `components/personas.ts` (builder-only): catalogs plus
     an arbitrary-stat assignment over `viewer/personStats.ts` (`components/PersonaEditor.tsx` for edits and uploaded pictures)
     and stores resolved in `bundle.personas`. The viewer never re-assigns. Pictures are emoji or

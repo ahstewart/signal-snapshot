@@ -397,6 +397,9 @@ It only needs a **sources table and a dedupe upsert**, so plan it into Phase 2.
       words of wisdom for next year (34 lines). Each unit/animal is won on an arbitrary stat, unique per
       person, reshufflable, and fully editable in the builder (pick, name, reason, own picture).
       Also shown on the person page.
+- [x] "Compared to the group" story cards (2026-12-20): the viewer's single most extreme stat as a
+      headline ("6.4× the group average for ..."), then up to 5 more (#1/#2 spots, friendly "Fewest ..."
+      when last, share of the chat's reactions with one emoji). Averages exclude the viewer.
 - [x] Wrapped creation made local-only (2026-12-20, owner's decision): `__WRAPPED_BUILDER__` build flag;
       the public build has no builder or persona catalog, and `predeploy` checks that. The viewer stays public.
 - [ ] Not built: events from the Desktop DB importer (group-v2-change / profile-change rows), calls and

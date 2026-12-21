@@ -6,6 +6,7 @@ import type { SnapshotBundle } from '../core/snapshot/types';
 import { loadSql } from '../core/testing/signalDb';
 import { ANIMALS, assignPersonas, UNITS, WISDOM } from '../components/personas';
 import { personFeatures, type PersonFeatures } from './personStats';
+import { compareToGroup } from './compare';
 import { buildPersonalCards, buildStoryCards } from './storyCards';
 
 /** The Wrapped story's structure: welcome, separate messages/reactions, runner-ups, rankings, a few awards. */
@@ -87,6 +88,12 @@ describe('Wrapped story', () => {
   });
 });
 
+/** A chat where p1 talks and reacts far more than anyone, so they stand out on several stats. */
+const skew = <B extends SnapshotBundle>(b: B): B => ({
+  ...b,
+  people: b.people.map((p) => (p.id === 'p1' ? { ...p, messages: p.messages * 3, reactionsGiven: p.reactionsGiven * 4 } : p)),
+});
+
 describe('Personal cards', () => {
   const withPersonas = (opts: Parameters<typeof assignPersonas>[1] = {}) => {
     const b = bundleWith();
@@ -147,9 +154,9 @@ describe('Personal cards', () => {
   });
 
   it("shows the viewer's stats and awards, then their unit, animal and wisdom", () => {
-    const b = withPersonas();
+    const b = skew(withPersonas());
     const cards = buildPersonalCards(b, 'p1');
-    expect(cards.map((c) => c.key)).toEqual(['me-messages', 'me-reactions', 'me-time', 'me-awards', 'me-unit', 'me-animal', 'me-wisdom']);
+    expect(cards.map((c) => c.key)).toEqual(['me-messages', 'me-reactions', 'me-time', 'me-standout', 'me-compare', 'me-awards', 'me-unit', 'me-animal', 'me-wisdom']);
     const name = b.people[0].name;
     expect(cards[0].label).toBe(`${name}'s year`);
     expect(cards.find((c) => c.key === 'me-unit')).toMatchObject({ label: 'Your spirit unit', big: b.personas.p1.unit!.name, picture: { emoji: b.personas.p1.unit!.emoji } });
@@ -159,6 +166,66 @@ describe('Personal cards', () => {
   });
 
   it('without spirit units, the personal cards are just stats and awards', () => {
-    expect(buildPersonalCards(bundleWith(), 'p1').map((c) => c.key)).toEqual(['me-messages', 'me-reactions', 'me-time', 'me-awards']);
+    expect(buildPersonalCards(skew(bundleWith()), 'p1').map((c) => c.key)).toEqual(['me-messages', 'me-reactions', 'me-time', 'me-standout', 'me-compare', 'me-awards']);
+  });
+});
+
+describe('Compared to the group', () => {
+  const broken = /undefined|NaN|Infinity|null/;
+
+  it("leads with the viewer's most extreme stat, then lists the next few", () => {
+    const b = skew(bundleWith());
+    const all = compareToGroup(b, 'p1');
+    expect(all.length).toBeGreaterThan(1);
+    expect(all.map((c) => c.score)).toEqual([...all.map((c) => c.score)].sort((x, y) => y - x));
+    const cards = buildPersonalCards(b, 'p1');
+    const head = cards.find((c) => c.key === 'me-standout')!;
+    expect(head.big).toMatch(/^[\d.,]+×$|^#\d+$/);
+    expect(head.lines[1]).toMatch(/Everyone else: .+ on average\.$/);
+    const list = cards.find((c) => c.key === 'me-compare')!;
+    expect(list.lines.length).toBeLessThanOrEqual(5);
+    for (const c of [head, list]) expect([c.label, c.big, ...c.lines].join(' ')).not.toMatch(broken);
+  });
+
+  it('says so when someone stands out nowhere', () => {
+    const b = bundleWith();
+    const plain = b.people.find((p) => compareToGroup(b, p.id).length === 0)!;
+    const cards = buildPersonalCards(b, plain.id);
+    expect(cards.find((c) => c.key === 'me-standout')).toMatchObject({ big: 'Nowhere' });
+    expect(cards.find((c) => c.key === 'me-compare')).toBeUndefined();
+  });
+
+  it('without a headline stat, still lists the ways someone differs', () => {
+    const b = bundleWith();
+    const some = b.people.find((p) => {
+      const all = compareToGroup(b, p.id);
+      return all.length > 0 && !all.some((c) => c.direction === 'high' && !['emoji', 'awards'].includes(c.key));
+    });
+    if (!some) return; // the fixture may not have such a person
+    const cards = buildPersonalCards(b, some.id);
+    expect(cards.find((c) => c.key === 'me-standout')).toBeUndefined();
+    expect(cards.find((c) => c.key === 'me-compare')?.lines.length).toBeGreaterThan(0);
+  });
+
+  it('only claims a top spot when the person really is #1 or #2, and a bottom spot when they are last', () => {
+    const b = skew(bundleWith());
+    for (const p of b.people) {
+      for (const c of compareToGroup(b, p.id)) {
+        if (c.key === 'emoji') continue;
+        if (c.direction === 'high') expect(c.rank).toBeLessThanOrEqual(2);
+        else expect(c.rank).toBe(c.of);
+        if (c.direction === 'high' && c.tied) expect(c.line).toMatch(/^Joint #/);
+        expect(c.line).not.toMatch(broken);
+      }
+    }
+  });
+
+  it('finds an extreme low: someone who never reacts is the stingiest', () => {
+    const b = bundleWith();
+    const quiet = b.people[b.people.length - 1];
+    const tweaked = { ...b, people: b.people.map((p) => (p.id === quiet.id ? { ...p, reactionsGiven: 0 } : p)) };
+    const lows = compareToGroup(tweaked, quiet.id).filter((c) => c.direction === 'low');
+    expect(lows.map((c) => c.key)).toContain('given');
+    expect(lows.find((c) => c.key === 'given')!.line).toMatch(/^Fewest reactions given: 0 reactions, against an average of/);
   });
 });
