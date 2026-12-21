@@ -93,6 +93,20 @@ const QUIZ_AWARDS = [
   'comeback_kid',
 ];
 
+/** Awards that depend on the time of day or week, which the Wrapped counts in one time zone for everyone. */
+const CLOCK_AWARDS = new Set(['most_night_owl', 'most_early_bird', 'on_the_clock', 'weekend_warrior']);
+
+/** "Pacific Time" for America/Los_Angeles; the IANA name where the browser has no friendly one. */
+export function zoneName(timeZone: string): string {
+  try {
+    const part = new Intl.DateTimeFormat('en-US', { timeZone, timeZoneName: 'longGeneric' }).formatToParts(0).find((p) => p.type === 'timeZoneName');
+    if (part?.value && !/^GMT/.test(part.value)) return part.value;
+  } catch {
+    /* unknown zone: fall through */
+  }
+  return timeZone.replace(/_/g, ' ');
+}
+
 /** Long lists (rankings, everyone's words) use a smaller line size so they fit on a phone. */
 export const isCompact = (c: StoryCard) => c.lines.length + (c.sections ?? []).reduce((n, s) => n + s.lines.length + 1, 0) > 7;
 
@@ -403,7 +417,11 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
       lines: [],
       quiz: {
         question: `Who won ${award.title ?? 'this award'}?`,
-        hint: award.description || undefined,
+        // Hours are counted in the Wrapped's time zone, the same for everyone, not each person's own.
+        hint:
+          [award.description, CLOCK_AWARDS.has(quizKey) ? `Times are in ${zoneName(meta.timeZone)}, for everyone.` : '']
+            .filter(Boolean)
+            .join('. ') || undefined,
         ...choices(award.winner!, shuffled(names, `${meta.title}|award`), `${meta.title}|${quizKey}`),
         reveal: [`${award.winner}: ${awardAmount(award.count, award.suffix)}.`],
       },

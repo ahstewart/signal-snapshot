@@ -263,7 +263,7 @@ export const AWARD_DEFS: Record<string, AwardDef> = {
   interrogator: { title: 'The Interrogator', suffix: 'questions asked', description: 'Sent the most messages with a question mark' },
   caps_lock: { title: 'CAPS LOCK', suffix: 'all-caps messages', description: 'SENT THE MOST MESSAGES IN ALL CAPS' },
   no_punctuation: {
-    title: 'Aprostrophe? Never Met Her',
+    title: 'Apostrophe? Never Met Her',
     suffix: 'punctuation marks per 100 letters',
     description: 'Used the least punctuation for how much they typed',
   },

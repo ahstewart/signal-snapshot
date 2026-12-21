@@ -7,7 +7,7 @@ import { loadSql } from '../core/testing/signalDb';
 import { ANIMALS, assignPersonas, UNITS, WISDOM } from '../components/personas';
 import { personFeatures, type PersonFeatures } from './personStats';
 import { compareToGroup } from './compare';
-import { buildPersonalCards, buildStoryCards, cardLayout, parseCardLine } from './storyCards';
+import { buildPersonalCards, buildStoryCards, cardLayout, parseCardLine, zoneName } from './storyCards';
 
 /** The Wrapped story's structure: welcome, separate messages/reactions, runner-ups, rankings, a few awards. */
 let engine: Engine;
@@ -325,6 +325,18 @@ describe('trophy cabinet', () => {
     expect(awards.items.every((i) => i.kind === 'award')).toBe(true);
     expect(awards.items).toContainEqual({ kind: 'award', title: winner.title, description: winner.description || undefined });
     expect(rest.map((r) => r.title)).toEqual(rest.length ? ['Rankings'] : []);
+  });
+});
+
+describe('time zone names', () => {
+  it('names the zone the way people say it', () => {
+    expect(zoneName('America/Los_Angeles')).toBe('Pacific Time');
+    expect(zoneName('Not/A_Zone')).toBe('Not/A Zone');
+  });
+  it('says which time zone a time-of-day quiz uses', () => {
+    const b = bundleWith({ featuredAwards: ['most_messages_sent'] });
+    const q = buildStoryCards(b).find((c) => c.key === 'quiz-award')?.quiz;
+    if (q?.question.includes('Night Owl')) expect(q.hint).toMatch(new RegExp(`Times are in ${zoneName(b.meta.timeZone)}, for everyone\\.$`));
   });
 });
 

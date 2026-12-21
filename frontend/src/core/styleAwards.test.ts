@@ -37,7 +37,7 @@ describe('writing style awards', () => {
   const awards = () => computeAnalytics(engine.db, filters).awards;
 
   it('finds who uses the least punctuation for how much they type', () => {
-    expect(awards().no_punctuation).toMatchObject({ winner: 'Bob', count: 0, title: 'Aprostrophe? Never Met Her', suffix: 'punctuation marks per 100 letters' });
+    expect(awards().no_punctuation).toMatchObject({ winner: 'Bob', count: 0, title: 'Apostrophe? Never Met Her', suffix: 'punctuation marks per 100 letters' });
   });
   it('finds who uses the fewest capital letters', () => {
     expect(awards().low_talker).toMatchObject({ winner: 'Cat', count: 0, title: 'Low Talker', suffix: '% of letters were capitals' });
