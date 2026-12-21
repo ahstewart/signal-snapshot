@@ -73,6 +73,18 @@ type AwardOverrides = NonNullable<BuilderSettings['awardOverrides']>;
 const LOCAL_AWARD_NAMES: AwardOverrides =
   Object.values(import.meta.glob<{ default: AwardOverrides }>('../local/award-names.json', { eager: true }))[0]?.default ?? {};
 
+/**
+ * The owner's own custom awards: src/local/custom-awards.json ([{ title, type, values }], the same shape
+ * as the custom award editor), gitignored like the award names. They start every Wrapped and are added
+ * to loaded settings that don't already have an award with the same title.
+ */
+const LOCAL_CUSTOM_AWARDS: CustomAwardDraft[] =
+  Object.values(import.meta.glob<{ default: CustomAwardDraft[] }>('../local/custom-awards.json', { eager: true }))[0]?.default ?? [];
+const withLocalCustomAwards = (list: CustomAwardDraft[]) => [
+  ...list,
+  ...LOCAL_CUSTOM_AWARDS.filter((l) => !list.some((a) => a.title.trim().toLowerCase() === l.title.trim().toLowerCase())),
+];
+
 const download = (data: BlobPart, name: string, type: string) => {
   const url = URL.createObjectURL(new Blob([data], { type }));
   const a = document.createElement('a');
@@ -101,7 +113,7 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
     subtitle: '',
     nameOverrides: {},
     blurbs: {},
-    customAwards: [],
+    customAwards: LOCAL_CUSTOM_AWARDS.map((a) => ({ ...a })),
     disabledAwards: [],
     includePopularMessages: false,
     excludedPopularMessages: [],
@@ -255,7 +267,14 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
         const match = people.find((p) => [p.name, settings.nameOverrides[p.id]].some((n) => n?.toLowerCase() === name.toLowerCase()));
         if (match) blurbs[match.id] = text;
       }
-      setSettings((s) => ({ ...s, ...raw, version: 1, blurbs, awardOverrides: { ...LOCAL_AWARD_NAMES, ...(raw.awardOverrides ?? s.awardOverrides) } }));
+      setSettings((s) => ({
+        ...s,
+        ...raw,
+        version: 1,
+        blurbs,
+        customAwards: withLocalCustomAwards(raw.customAwards ?? s.customAwards),
+        awardOverrides: { ...LOCAL_AWARD_NAMES, ...(raw.awardOverrides ?? s.awardOverrides) },
+      }));
     } catch {
       setError("That settings file couldn't be read.");
     }

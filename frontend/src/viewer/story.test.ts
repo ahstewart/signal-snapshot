@@ -76,7 +76,7 @@ describe('Wrapped story', () => {
     expect(rankIntro).toBeGreaterThan(0);
     expect(funniest).toBeGreaterThan(rankIntro);
     expect(awardIntro).toBeGreaterThan(lastRank);
-    expect(firstAward).toBe(awardIntro + 1);
+    expect(firstAward).toBe(awardIntro + (cards[awardIntro + 1].key === 'quiz-award' ? 2 : 1));
     expect(cards[rankIntro]).toMatchObject({ big: 'The rankings', lines: [] });
     expect(cards[awardIntro]).toMatchObject({ label: 'Next up', big: 'Some awards', lines: [], note: expect.stringMatching(/Every other award/) });
     expect(cards[funniest].lines.length).toBeLessThanOrEqual(10);
@@ -258,6 +258,54 @@ describe('card layout', () => {
     expect(l.items.map((i) => i.kind)).toEqual(['text', 'fact']);
     expect(cardLayout({ key: 'c', label: 'Top chatters', lines: ['#1  Ann: 5 (50%)'] }).caption).toBeUndefined();
     expect(cardLayout({ key: 'u', label: 'Unit', big: 'Andre', lines: ['A very long blurb about why this person got this unit, really.'] }).caption).toBeUndefined();
+  });
+});
+
+describe('quizzes', () => {
+  it('sprinkles up to three quizzes with a valid, stable right answer', () => {
+    const b = bundleWith({ featuredAwards: ['most_messages_sent'] });
+    const cards = buildStoryCards(b);
+    const quizzes = cards.filter((c) => c.quiz);
+    expect(quizzes.length).toBeGreaterThanOrEqual(2); // the day quiz needs a 5-message day
+    expect(quizzes.length).toBeLessThanOrEqual(3);
+    for (const c of quizzes) {
+      const q = c.quiz!;
+      expect(new Set(q.options).size).toBe(q.options.length);
+      expect(q.options.length).toBeGreaterThanOrEqual(2);
+      expect(q.options.length).toBeLessThanOrEqual(4);
+      expect(q.answer).toBeGreaterThanOrEqual(0);
+      expect(q.reveal.join(' ')).toContain(q.options[q.answer].split(' ')[0]);
+    }
+    // Same bundle, same options in the same order.
+    expect(buildStoryCards(b).filter((c) => c.quiz).map((c) => c.quiz)).toEqual(quizzes.map((c) => c.quiz));
+    // Not bunched together: quizzes never follow each other.
+    cards.forEach((c, k) => expect(Boolean(c.quiz && cards[k + 1]?.quiz)).toBe(false));
+  });
+
+  it('asks about the busiest single day, the Funniest ranking and an award without its own card', () => {
+    const b = bundleWith({ featuredAwards: ['most_messages_sent'] });
+    const cards = buildStoryCards(b);
+    const at = (key: string) => cards.findIndex((c) => c.key === key);
+
+    // The day quiz needs someone with at least 5 messages in a day.
+    const max = Math.max(...b.cube.messagesByPersonDay.map((r) => r[2]));
+    expect(at('quiz-day') >= 0).toBe(max >= 5);
+    if (max >= 5) {
+      const day = cards[at('quiz-day')].quiz!;
+      expect(day.options[day.answer].replace(/,/g, '')).toBe(String(max));
+    }
+
+    expect(at('quiz-funniest')).toBe(at('rankings-intro') + 1);
+    const funny = cards[at('quiz-funniest')].quiz!;
+    expect(funny.options[funny.answer]).toBe(b.analytics.funniestUsers[0].name);
+
+    const award = at('quiz-award');
+    expect(award).toBe(at('awards-intro') + 1);
+    const q = cards[award].quiz!;
+    const won = Object.entries(b.analytics.awards).find(([, w]) => q.question === `Who won ${w.title}?`);
+    expect(won).toBeDefined();
+    expect(won![0]).not.toBe('most_messages_sent');
+    expect(q.options[q.answer]).toBe(won![1].winner);
   });
 });
 

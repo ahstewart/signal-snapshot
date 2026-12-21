@@ -26,9 +26,69 @@ export interface StoryCard {
   picture?: { emoji: string; colors?: [string, string]; image?: string; alt: string };
   /** A line shown large, e.g. words of wisdom. */
   quote?: string;
+  /** A multiple-choice question; the viewer taps an option to see the answer. Not shareable as an image. */
+  quiz?: StoryQuiz;
   /** Interactive cards (e.g. "find yourself") aren't shareable as images. */
   custom?: () => ReactNode;
 }
+
+export interface StoryQuiz {
+  question: string;
+  /** A hint under the question, e.g. the award's description. */
+  hint?: string;
+  options: string[];
+  /** Index of the right option. */
+  answer: number;
+  /** Shown once the viewer has picked. */
+  reveal: string[];
+}
+
+/** A small deterministic shuffle, so a quiz's options stay put between renders and viewers. */
+function shuffled<T>(items: T[], seed: string): T[] {
+  let h = 2166136261;
+  for (let i = 0; i < seed.length; i++) h = Math.imul(h ^ seed.charCodeAt(i), 16777619);
+  const out = [...items];
+  for (let i = out.length - 1; i > 0; i--) {
+    h = Math.imul(h ^ (h >>> 15), 2246822507) >>> 0;
+    const j = h % (i + 1);
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+}
+
+/** The right answer plus up to three wrong ones, in a stable shuffled order. */
+function choices(right: string, wrong: string[], seed: string): Pick<StoryQuiz, 'options' | 'answer'> {
+  const options = shuffled([right, ...[...new Set(wrong)].filter((w) => w !== right).slice(0, 3)], seed);
+  return { options, answer: options.indexOf(right) };
+}
+
+/** Wrong numbers that are plausible: some below, some above the real one, all different. */
+function numberChoices(n: number, seed: string): Pick<StoryQuiz, 'options' | 'answer'> {
+  const wrong: string[] = [];
+  for (const m of shuffled([0.4, 0.6, 1.5, 2.1, 2.8], seed)) {
+    const v = Math.max(1, Math.round(n * m));
+    if (v !== n && !wrong.includes(fmtNum(v))) wrong.push(fmtNum(v));
+  }
+  return choices(fmtNum(n), wrong, seed);
+}
+
+/** Quiz awards worth guessing, in order of preference, after the group's own custom awards. */
+const QUIZ_AWARDS = [
+  'most_night_owl',
+  'most_early_bird',
+  'conversation_killer',
+  'double_texter',
+  'laugh_track',
+  'caps_lock',
+  'interrogator',
+  'speed_demon',
+  'left_on_read',
+  'evidence_destroyer',
+  'essayist',
+  'typo_patrol',
+  'weekend_warrior',
+  'comeback_kid',
+];
 
 /** Long lists (rankings, everyone's words) use a smaller line size so they fit on a phone. */
 export const isCompact = (c: StoryCard) => c.lines.length + (c.sections ?? []).reduce((n, s) => n + s.lines.length + 1, 0) > 7;
@@ -182,6 +242,24 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
     out.push({ key: 'month', label: 'Busiest month', big: fmtMonth(month.month), lines: [`${fmtNum(month.messages)} messages`] });
   }
 
+  // Quiz: the most messages one person sent in a day.
+  const names = people.map((p) => p.name);
+  let topDay: [number, number, number] | null = null;
+  for (const row of bundle.cube.messagesByPersonDay) if (!topDay || row[2] > topDay[2]) topDay = row;
+  if (topDay && topDay[2] >= 5 && people.length >= 2) {
+    const [pi, di, n] = topDay;
+    out.push({
+      key: 'quiz-day',
+      label: 'Quiz time',
+      lines: [],
+      quiz: {
+        question: "What's the most messages one person sent in a single day?",
+        ...numberChoices(n, `${meta.title}|day`),
+        reveal: [`${people[pi]?.name ?? '?'} sent ${fmtNum(n)} messages on ${fmtDay(bundle.cube.days[di])}.`],
+      },
+    });
+  }
+
   const mvps = monthlyMvps(bundle);
   if (mvps.length >= 2) {
     const shown = mvps.slice(-12);
@@ -254,6 +332,20 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
       note: 'The top 10 for each kind of reaction. The full lists are on the Explore tab.',
     });
   }
+  const funniest = a.funniestUsers ?? [];
+  if (rankings.some((r) => r.key === 'funniestUsers') && funniest.length >= 2 && people.length >= 3) {
+    const top = funniest[0];
+    out.push({
+      key: 'quiz-funniest',
+      label: 'Quiz time',
+      lines: [],
+      quiz: {
+        question: 'Who do you think tops the Funniest ranking?',
+        ...choices(top.name, [...funniest.slice(1, 4).map((u) => u.name), ...shuffled(names, `${meta.title}|funny`)], `${meta.title}|funniest`),
+        reveal: [`${top.name}, with ${fmtNum(top.totalReacts)} laughs.`, 'The full rankings start on the next card.'],
+      },
+    });
+  }
   for (const r of rankings) {
     out.push({
       key: `rank-${r.key}`,
@@ -272,6 +364,27 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
       big: 'Some awards',
       lines: [],
       note: 'Every other award is waiting on the Explore tab.',
+    });
+  }
+  const quizKey =
+    people.length >= 3
+      ? [...Object.keys(a.awards).filter((k) => k.startsWith('custom:')), ...QUIZ_AWARDS].find((k) => {
+          const w = a.awards[k];
+          return w?.winner && !w.coWinnerId && !featured.includes(k) && names.includes(w.winner);
+        })
+      : undefined;
+  if (quizKey) {
+    const award = a.awards[quizKey];
+    out.push({
+      key: 'quiz-award',
+      label: 'Quiz time',
+      lines: [],
+      quiz: {
+        question: `Who won ${award.title ?? 'this award'}?`,
+        hint: award.description || undefined,
+        ...choices(award.winner!, shuffled(names, `${meta.title}|award`), `${meta.title}|${quizKey}`),
+        reveal: [`${award.winner}: ${awardAmount(award.count, award.suffix)}.`],
+      },
     });
   }
   for (const key of featured) {

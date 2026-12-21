@@ -99,7 +99,8 @@ or link to it (whoever owns it now controls those links).
   builder-only code (in-jokes, the persona catalog) out of `src/viewer/`, which ships publicly.
 - **`frontend/src/local/` is gitignored** and holds the owner's private builder defaults. Today that's
   `award-names.json` (`{ awardKey: { title, description } }`), the starting `awardOverrides` for every
-  Wrapped. Put group in-jokes there, never in tracked code. The deploy check also fails if any string from
+  Wrapped, and `custom-awards.json` (`[{ title, type, values }]`), the starting custom awards (keyword awards
+  count whole-word uses in any case). Put group in-jokes there, never in tracked code. The deploy check also fails if any string from
   it shows up in the public build.
 - `/app/{summary,groupchats,oneonones,individual,snapshot}` is the live app. `snapshot` is the
     Wrapped builder (`components/SnapshotBuilder.tsx`).
@@ -119,7 +120,8 @@ or link to it (whoever owns it now controls those links).
     `excludedPeople` leaves people out as if they had never been in the chat (`core/snapshot/exclude.ts`:
     deletes their messages, reactions, mentions, events and quotes inside a savepoint that is always rolled
     back). The builder's award preview uses the same path (`engine.analytics(..., { excludedPeople })`).
-    Every included award shows on the Explore and People tabs; only up to 5 starred ones
+    The story has up to 3 quizzes (`quiz` cards in `storyCards.ts`: busiest single day, top of Funniest, an award
+    without its own card), with deterministic options. Every included award shows on the Explore and People tabs; only up to 5 starred ones
     (`meta.featuredAwards`, defaults in `core/snapshot/featured.ts`) get their own story card.
     Tests in `snapshot.test.ts` check nothing else leaks; keep them passing when adding fields.
   - `core/snapshot/codec.ts`: `.snap` = AES-256-GCM(gzip(JSON)), key in the link; `.snapshot` = plain

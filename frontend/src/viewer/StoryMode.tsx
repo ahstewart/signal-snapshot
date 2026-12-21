@@ -1,10 +1,10 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Box, Button, IconButton, Typography } from '@mui/material';
-import { Image as ImageIcon, InfoOutlined as InfoIcon } from '@mui/icons-material';
+import { CheckCircle as RightIcon, Cancel as WrongIcon, Image as ImageIcon, InfoOutlined as InfoIcon } from '@mui/icons-material';
 import type { SnapshotBundle } from '../core/snapshot/types';
 import { GRADIENTS } from './format';
 import { saveCardImage } from './shareCard';
-import { buildPersonalCards, buildStoryCards, cardLayout, isCompact, snapshotYear, type CardItem, type StoryCard } from './storyCards';
+import { buildPersonalCards, buildStoryCards, cardLayout, isCompact, snapshotYear, type CardItem, type StoryCard, type StoryQuiz } from './storyCards';
 
 export { buildStoryCards, type StoryCard } from './storyCards';
 
@@ -143,6 +143,62 @@ const Portrait: React.FC<{ picture: NonNullable<StoryCard['picture']> }> = ({ pi
   </Box>
 );
 
+/** A multiple-choice question. Tapping an option reveals the answer; tapping elsewhere moves on as usual. */
+const Quiz: React.FC<{ quiz: StoryQuiz; picked: number | undefined; onPick: (i: number) => void }> = ({ quiz, picked, onPick }) => {
+  const done = picked !== undefined;
+  return (
+    <>
+      <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.75rem', md: '2.3rem' }, lineHeight: 1.2, mt: 2 }}>{quiz.question}</Typography>
+      {quiz.hint && <Caption>{quiz.hint}</Caption>}
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.25, mt: 3 }}>
+        {quiz.options.map((o, k) => {
+          const right = done && k === quiz.answer;
+          const wrong = done && k === picked && k !== quiz.answer;
+          return (
+            <Button
+              key={o}
+              disabled={done}
+              onClick={(e) => {
+                e.stopPropagation();
+                onPick(k);
+              }}
+              endIcon={right ? <RightIcon /> : wrong ? <WrongIcon /> : undefined}
+              sx={{
+                justifyContent: 'space-between',
+                px: 2.5,
+                py: 1.4,
+                borderRadius: 3,
+                textTransform: 'none',
+                fontWeight: 700,
+                fontSize: '1.08rem',
+                color: 'white',
+                textShadow: 'none',
+                bgcolor: right ? 'rgba(46,160,90,0.95)' : wrong ? 'rgba(200,50,60,0.9)' : 'rgba(0,0,0,0.2)',
+                border: '1px solid rgba(255,255,255,0.3)',
+                '&:hover': { bgcolor: 'rgba(0,0,0,0.3)' },
+                '&.Mui-disabled': { color: 'white', opacity: right || wrong ? 1 : 0.55 },
+              }}
+            >
+              {o}
+            </Button>
+          );
+        })}
+      </Box>
+      {done && (
+        <Box data-testid="quiz-reveal" sx={{ mt: 3, px: 2, py: 1.5, borderRadius: 3, bgcolor: 'rgba(0,0,0,0.2)', textShadow: 'none' }}>
+          <Typography sx={{ fontWeight: 800, fontSize: '1.15rem' }}>{picked === quiz.answer ? 'Correct!' : 'Not quite.'}</Typography>
+          {quiz.reveal.map((l) => (
+            <Typography key={l} sx={{ mt: 0.5, fontSize: '1.05rem', lineHeight: 1.4 }}>
+              {l}
+            </Typography>
+          ))}
+        </Box>
+      )}
+      {!done && <Typography sx={{ mt: 2, opacity: 0.8, fontSize: '0.9rem' }}>Tap an answer.</Typography>}
+    </>
+  );
+};
+
 const pickButton = { bgcolor: 'rgba(255,255,255,0.2)', color: 'white', textTransform: 'none', fontWeight: 700, '&:hover': { bgcolor: 'rgba(255,255,255,0.35)' } } as const;
 
 /**
@@ -154,6 +210,7 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
   const groupCards = useMemo(() => buildStoryCards(bundle), [bundle]);
   const [viewer, setViewer] = useState<string | null>(null);
   const [i, setI] = useState(0);
+  const [picks, setPicks] = useState<Record<string, number>>({});
   const cards = useMemo<StoryCard[]>(() => {
     const out = [...groupCards];
     out.push({
@@ -246,6 +303,7 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
         {card.picture && <Portrait picture={card.picture} />}
         {card.big && <Big>{card.big}</Big>}
         {layout.caption && <Caption>{layout.caption}</Caption>}
+        {card.quiz && <Quiz quiz={card.quiz} picked={picks[card.key]} onPick={(k) => setPicks((p) => ({ ...p, [card.key]: k }))} />}
         {card.custom
           ? layout.items.map((it, k) => <Item key={k} item={it} compact={compact} />)
           : (layout.items.length > 0 || layout.sections.length > 0) && <Panel items={layout.items} sections={layout.sections} compact={compact} />}
@@ -256,7 +314,7 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
         {card.custom?.()}
         {i === 0 && <Typography sx={{ mt: 4, opacity: 0.8 }}>Tap to continue →</Typography>}
       </Box>
-      {!card.custom && (
+      {!card.custom && !card.quiz && (
         <IconButton
           aria-label="Save this card as an image"
           onClick={(e) => {

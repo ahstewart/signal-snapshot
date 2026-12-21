@@ -15,7 +15,9 @@ const MARKERS = ['Create Wrapped', 'Create encrypted link', 'Show assignments', 
 // Matched as whole quoted strings ("Rambler"), since a short name can occur inside an unrelated one.
 const LOCAL = [];
 const localDir = path.resolve(__dirname, '..', 'src', 'local');
-const strings = (v) => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : []);
+// A custom award's "type" ("keyword"…) is structure, not content, and the public engine uses the same words.
+const strings = (v) =>
+  typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => (k === 'type' ? [] : strings(x))) : [];
 if (fs.existsSync(localDir)) {
   for (const f of fs.readdirSync(localDir).filter((n) => n.endsWith('.json'))) {
     for (const t of strings(JSON.parse(fs.readFileSync(path.join(localDir, f), 'utf8')))) LOCAL.push(t);

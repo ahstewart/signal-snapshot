@@ -812,19 +812,30 @@ function computeAwards(
 
   // Custom awards (configurable in-jokes; nothing group-specific is hardcoded in the engine).
   for (const def of customAwards) {
-    const d: AwardDef = { title: def.title, suffix: def.suffix ?? '', description: def.description ?? '' };
     if (def.type === 'keyword') {
       const kws = def.keywords.map((k) => k.trim()).filter(Boolean);
       if (!kws.length) continue;
+      const d: AwardDef = {
+        title: def.title,
+        suffix: def.suffix ?? 'times',
+        description: def.description ?? `Said ${kws.map((k) => `"${k}"`).join(' or ')} the most`,
+      };
+      // Every use counts, as a whole word ("mate" but not "mates"), in any letter case.
       const likes = kws.map(() => `m.body LIKE ? ESCAPE '\\'`).join(' OR ');
       const kwParams = kws.map((k) => `%${k.replace(/[\\%_]/g, (c) => '\\' + c)}%`);
-      set(
-        `custom:${def.id}`,
-        counts(`SELECT m.author_id AS id, COUNT(*) AS n FROM message m WHERE ${s.sql} AND (${likes}) GROUP BY m.author_id`, [...s.params, ...kwParams]),
-        false,
-        d,
-      );
+      const res = kws.map((k) => new RegExp(`(?<![\\p{L}\\p{N}_])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'giu'));
+      const uses = new Map<string, number>();
+      for (const row of all<{ id: string; body: string }>(
+        db,
+        `SELECT m.author_id AS id, m.body AS body FROM message m WHERE ${s.sql} AND m.author_id IS NOT NULL AND (${likes})`,
+        [...s.params, ...kwParams],
+      )) {
+        const n = res.reduce((sum, re) => sum + (row.body.match(re)?.length ?? 0), 0);
+        if (n) uses.set(row.id, (uses.get(row.id) ?? 0) + n);
+      }
+      set(`custom:${def.id}`, [...uses.entries()], false, d);
     } else {
+      const d: AwardDef = { title: def.title, suffix: def.suffix ?? '', description: def.description ?? '' };
       const keys = new Set(def.emojis.map(emojiKey));
       const c = new Map<string, number>();
       for (const r of reactions) {

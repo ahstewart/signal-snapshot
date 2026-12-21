@@ -64,6 +64,12 @@ test('previews a Wrapped, publishes it as an encrypted link and opens it', async
     for (let k = 0; k < 60 && !(await story.getByText(text, { exact: true }).isVisible()); k++) await page.keyboard.press('ArrowRight');
     await expect(story.getByText(text, { exact: true })).toBeVisible();
   };
+  // A quiz: tapping an answer reveals the right one and doesn't move the story on.
+  await forward('Quiz time');
+  await story.getByRole('button').first().click();
+  await expect(story.getByTestId('quiz-reveal')).toBeVisible();
+  await expect(story.getByText(/^(Correct!|Not quite\.)$/)).toBeVisible();
+  await page.keyboard.press('ArrowRight');
   await forward('Who are you?');
   await story.getByRole('button', { name: viewer, exact: true }).click();
   await expect(story.getByText(`${viewer}'s year`)).toBeVisible();
