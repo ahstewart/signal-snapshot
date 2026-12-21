@@ -13,6 +13,7 @@ export const ACCENT = {
   words: '#1d976c',
   quote: '#ff6a00',
   blurb: '#3a1c71',
+  persona: '#8e2de2',
 };
 
 export const Section: React.FC<{

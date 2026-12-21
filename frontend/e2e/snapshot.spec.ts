@@ -46,9 +46,35 @@ test('previews a Wrapped, publishes it as an encrypted link and opens it', async
   // Awards can be renamed for this Wrapped.
   await page.getByLabel('Rename Chatterbox').fill('The Yapper');
 
+  // Spirit units, animals and wisdom are assigned automatically and can be edited.
+  await page.getByLabel(/Add spirit units/).check();
+  await page.getByRole('button', { name: /Show assignments|Refresh/ }).click();
+  const row = page.getByTestId('persona-row').first();
+  await expect(row).toBeVisible({ timeout: 15_000 });
+  const viewer = (await row.locator('p').first().innerText()).trim();
+  await row.getByLabel('Words of wisdom').fill('Never trust a ladder.');
+
   await page.getByRole('button', { name: 'Preview' }).click();
   await expect(page.getByTestId('story')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText('Test Wrapped 2026').first()).toBeVisible();
+
+  // After the group cards the story asks who's watching, then shows that person's own cards.
+  const story = page.getByTestId('story');
+  const forward = async (text: string) => {
+    for (let k = 0; k < 60 && !(await story.getByText(text, { exact: true }).isVisible()); k++) await page.keyboard.press('ArrowRight');
+    await expect(story.getByText(text, { exact: true })).toBeVisible();
+  };
+  await forward('Who are you?');
+  await story.getByRole('button', { name: viewer, exact: true }).click();
+  await expect(story.getByText(`${viewer}'s year`)).toBeVisible();
+  await forward('Your spirit unit');
+  await expect(story.getByRole('img')).toBeVisible();
+  const [unitPng] = await Promise.all([page.waitForEvent('download'), page.getByLabel('Save this card as an image').click()]);
+  expect(unitPng.suggestedFilename()).toMatch(/-me-unit\.png$/);
+  await forward('Your animal doppelgänger');
+  await expect(story.getByText('“Never trust a ladder.”')).toBeHidden();
+  await page.keyboard.press('ArrowRight');
+  await expect(story.getByText('“Never trust a ladder.”')).toBeVisible();
   await page.getByRole('tab', { name: 'Explore' }).click();
   const explore = page.getByTestId('explore-view');
   await expect(explore.getByText('At a glance')).toBeVisible();
@@ -58,6 +84,7 @@ test('previews a Wrapped, publishes it as an encrypted link and opens it', async
   await expect(page.getByTestId('person-view')).toBeVisible();
   await page.getByRole('tab', { name: 'People' }).click();
   await expect(page.getByText('Signature words')).toBeVisible();
+  await expect(page.getByText('Spirit unit, animal and wisdom')).toBeVisible();
   await expect(page.getByTestId('person-view').getByText(/The Yapper/)).toBeVisible();
   await expect(page.getByText(/\(of \d+\)/).first()).toBeVisible(); // ranking badges
   await expect(page.getByTestId('person-view').getByText(new RegExp(`^${removed} ×`))).toHaveCount(0);

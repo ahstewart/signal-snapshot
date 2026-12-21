@@ -25,6 +25,10 @@ import type { BuiltSnapshot, SnapshotOptions } from '../core/snapshot/build';
 import { encodeSnapshotFile, encryptSnapshot, newSnapshotId } from '../core/snapshot/codec';
 import type { Award, Conversation, CustomAwardDef, Filters, User } from '../core/types';
 import { SnapshotView } from '../viewer/SnapshotViewer';
+import { assignPersonas, type PersonaOverride } from '../viewer/personas';
+import { snapshotYear } from '../viewer/storyCards';
+import type { SnapshotBundle } from '../core/snapshot/types';
+import PersonaEditor from './PersonaEditor';
 import { awardAmount } from '../utils/awardText';
 import { getAnalyticsClient } from '../worker/client';
 import { PageHeader } from './PageHeader';
@@ -54,6 +58,8 @@ interface BuilderSettings {
   awardOverrides?: Record<string, { title?: string; description?: string }>;
   /** Awards with their own story card (max 5). Unset: the default pick. */
   featuredAwards?: string[];
+  /** Spirit units, animals and wisdom. Edits are keyed by real person id. */
+  personas?: { enabled: boolean; seed?: number; overrides: Record<string, PersonaOverride> };
 }
 
 const download = (data: BlobPart, name: string, type: string) => {
@@ -187,11 +193,24 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
     }
   };
 
+  /** The bundle with spirit units, animals and wisdom applied, when they're turned on. */
+  const finalize = (b: BuiltSnapshot): SnapshotBundle => {
+    const ps = settings.personas;
+    if (!ps?.enabled) return b.bundle;
+    const overrides: Record<string, PersonaOverride> = {};
+    for (const [pid, real] of Object.entries(b.realIdByPersonId)) if (ps.overrides[real]) overrides[pid] = ps.overrides[real];
+    const year = snapshotYear(b.bundle);
+    return { ...b.bundle, personas: assignPersonas(b.bundle, { seed: ps.seed ?? 0, overrides, nextYear: year ? String(Number(year) + 1) : undefined }) };
+  };
+  const finalBundle = useMemo(() => (built ? finalize(built) : null), [built, settings.personas]);
+  const personas = settings.personas ?? { enabled: false, overrides: {} };
+  const setPersonas = (patch: Partial<NonNullable<BuilderSettings['personas']>>) => set('personas', { ...personas, ...patch });
+
   const createLink = async () => {
     const b = await build();
     if (!b) return;
     const id = newSnapshotId();
-    const { bytes, key } = await encryptSnapshot(b.bundle);
+    const { bytes, key } = await encryptSnapshot(finalize(b));
     download(bytes as BlobPart, `${id}.snap`, 'application/octet-stream');
     setLink({ url: `${shareBase()}#/w/${id}/${key}`, file: `${id}.snap` });
   };
@@ -199,7 +218,7 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
   const downloadFile = async () => {
     const b = await build();
     if (!b) return;
-    download((await encodeSnapshotFile(b.bundle)) as BlobPart, `${slug(b.bundle.meta.title)}.snapshot`, 'application/octet-stream');
+    download((await encodeSnapshotFile(finalize(b))) as BlobPart, `${slug(b.bundle.meta.title)}.snapshot`, 'application/octet-stream');
   };
 
   const promptPack = async (u: User) => {
@@ -522,7 +541,52 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
           </Paper>
 
           <Paper sx={{ p: { xs: 2, md: 3 }, mb: 3 }}>
-            <Typography variant="h6">6. Preview and share</Typography>
+            <Typography variant="h6">6. Personal cards</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+              After the group cards, the story asks viewers who they are and shows them their own stats and awards. You can add a spirit
+              unit, an animal doppelgänger and some words of wisdom for each person too. Each is picked by an arbitrary stat (Thursday
+              messages, longest silence, reactions per message…); change anything you like.
+            </Typography>
+            <FormControlLabel
+              control={<Checkbox checked={personas.enabled} onChange={(e) => setPersonas({ enabled: e.target.checked })} />}
+              label="Add spirit units, animal doppelgängers and words of wisdom"
+            />
+            {personas.enabled && (
+              <Box sx={{ mt: 1 }}>
+                <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                  <Button size="small" variant="outlined" onClick={build} disabled={busy}>
+                    {built ? 'Refresh' : 'Show assignments'}
+                  </Button>
+                  {built && (
+                    <Button size="small" onClick={() => setPersonas({ seed: (personas.seed ?? 0) + 1 })}>
+                      Reshuffle
+                    </Button>
+                  )}
+                  {Object.keys(personas.overrides).length > 0 && (
+                    <Button size="small" color="inherit" onClick={() => setPersonas({ overrides: {} })}>
+                      Undo all edits
+                    </Button>
+                  )}
+                </Stack>
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+                  Pictures are emoji unless you upload your own. Uploaded pictures are shrunk on this device and stored, encrypted, inside
+                  the Wrapped.
+                </Typography>
+                {built && finalBundle && (
+                  <PersonaEditor
+                    bundle={finalBundle}
+                    realIdByPersonId={built.realIdByPersonId}
+                    overrides={personas.overrides}
+                    onChange={(realId, next) => setPersonas({ overrides: { ...personas.overrides, [realId]: next } })}
+                    onError={setError}
+                  />
+                )}
+              </Box>
+            )}
+          </Paper>
+
+          <Paper sx={{ p: { xs: 2, md: 3 }, mb: 3 }}>
+            <Typography variant="h6">7. Preview and share</Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
               The snapshot holds totals, awards, rankings, names, blurbs and any quotes you included. It never holds other messages,
               phone numbers or Signal ids.
@@ -565,10 +629,10 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
         </>
       )}
 
-      <Dialog fullScreen open={preview && !!built} onClose={() => setPreview(false)}>
-        {built && (
+      <Dialog fullScreen open={preview && !!finalBundle} onClose={() => setPreview(false)}>
+        {finalBundle && (
           <SnapshotView
-            bundle={built.bundle}
+            bundle={finalBundle}
             banner={
               <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1, bgcolor: '#fff4ce', py: 0.5 }}>
                 <Typography variant="body2">Preview: this is what recipients will see.</Typography>

@@ -4,7 +4,8 @@ import { buildSnapshot } from '../core/snapshot/build';
 import { defaultFeaturedAwards, featuredAwards } from '../core/snapshot/featured';
 import type { SnapshotBundle } from '../core/snapshot/types';
 import { loadSql } from '../core/testing/signalDb';
-import { buildStoryCards } from './storyCards';
+import { ANIMALS, assignPersonas, personFeatures, UNITS, WISDOM, type PersonFeatures } from './personas';
+import { buildPersonalCards, buildStoryCards } from './storyCards';
 
 /** The Wrapped story's structure: welcome, separate messages/reactions, runner-ups, rankings, a few awards. */
 let engine: Engine;
@@ -82,5 +83,81 @@ describe('Wrapped story', () => {
     expect(defaultFeaturedAwards(b.analytics.awards)).toEqual(b.meta.featuredAwards);
     // Older bundles without the field fall back to the default.
     expect(featuredAwards(b.analytics.awards, undefined)).toEqual(b.meta.featuredAwards);
+  });
+});
+
+describe('Personal cards', () => {
+  const withPersonas = (opts: Parameters<typeof assignPersonas>[1] = {}) => {
+    const b = bundleWith();
+    return { ...b, personas: assignPersonas(b, { nextYear: '2027', ...opts }) };
+  };
+  const broken = /undefined|NaN|Infinity|null|\{\w+\}/;
+
+  it('gives everyone a different unit, animal and line of wisdom, explained by name', () => {
+    const b = withPersonas();
+    const ps = b.people.map((p) => ({ p, x: b.personas[p.id] }));
+    expect(new Set(ps.map(({ x }) => x.unit?.id)).size).toBe(b.people.length);
+    expect(new Set(ps.map(({ x }) => x.animal?.id)).size).toBe(b.people.length);
+    expect(new Set(ps.map(({ x }) => x.wisdom)).size).toBe(b.people.length);
+    for (const { p, x } of ps) {
+      for (const pick of [x.unit!, x.animal!]) {
+        expect(pick.blurb).toContain(p.name);
+        expect(pick.blurb).not.toMatch(/\byou\b/i);
+        expect(pick.blurb).not.toMatch(broken);
+        expect(pick.emoji).toBeTruthy();
+      }
+      expect(x.wisdom).not.toMatch(broken);
+    }
+  });
+
+  it('is stable for a seed, reshuffles with another, and keeps the creator\'s edits', () => {
+    expect(withPersonas().personas).toEqual(withPersonas().personas);
+    const a = withPersonas({ seed: 0 }).personas;
+    const c = withPersonas({ seed: 7 }).personas;
+    expect(Object.keys(a).some((k) => a[k].wisdom !== c[k].wisdom || a[k].unit?.id !== c[k].unit?.id)).toBe(true);
+
+    const pinned = withPersonas({ overrides: { p1: { unit: { pick: 'kilogram', name: 'Le Grand K', blurb: 'Custom reason.' }, wisdom: 'Eat soup.' } } }).personas;
+    expect(pinned.p1.unit).toMatchObject({ id: 'kilogram', name: 'Le Grand K', blurb: 'Custom reason.' });
+    expect(pinned.p1.wisdom).toBe('Eat soup.');
+    expect(Object.entries(pinned).filter(([id, x]) => id !== 'p1' && x.unit?.id === 'kilogram')).toEqual([]);
+  });
+
+  it('only accepts uploaded pictures as data: images', () => {
+    const ok = 'data:image/jpeg;base64,AAAA';
+    const ps = withPersonas({ overrides: { p1: { unit: { image: ok } }, p2: { unit: { image: 'https://example.com/x.png' } } } }).personas;
+    expect(ps.p1.unit?.image).toBe(ok);
+    expect(ps.p2.unit?.image).toBeUndefined();
+  });
+
+  it('has 20+ units and animals whose reasons read well even for someone who never posted', () => {
+    expect(UNITS.length).toBeGreaterThanOrEqual(20);
+    expect(ANIMALS.length).toBeGreaterThanOrEqual(20);
+    expect(WISDOM.length).toBeGreaterThanOrEqual(20);
+    for (const cat of [UNITS, ANIMALS]) expect(new Set(cat.map((e) => e.id)).size).toBe(cat.length);
+    const real = personFeatures(bundleWith())[0];
+    const silent: PersonFeatures = { ...real, name: 'Zed', messages: 0, given: 0, received: 0, receivedPerMessage: 0, givenPerMessage: 0, hours: Array(24).fill(0), weekdays: Array(7).fill(0), night: 0, morning: 0, afternoon: 0, office: 0, weekend: 0, sunday: 0, thursday: 0, spread: 0, activeDays: 0, activeMonths: 0, streak: 0, gap: 0, peak: null, firstDay: null, firstHalf: 0, secondHalf: 0, uniqueEmojis: 0, topEmoji: null, topEmojiShare: 0, partners: 0, exchanges: 0, awards: 0 };
+    for (const e of [...UNITS, ...ANIMALS]) {
+      for (const f of [real, silent]) {
+        const text = e.blurb(f, false);
+        expect(text, e.id).toContain(f.name);
+        expect(text, e.id).not.toMatch(broken);
+      }
+    }
+  });
+
+  it("shows the viewer's stats and awards, then their unit, animal and wisdom", () => {
+    const b = withPersonas();
+    const cards = buildPersonalCards(b, 'p1');
+    expect(cards.map((c) => c.key)).toEqual(['me-messages', 'me-reactions', 'me-time', 'me-awards', 'me-unit', 'me-animal', 'me-wisdom']);
+    const name = b.people[0].name;
+    expect(cards[0].label).toBe(`${name}'s year`);
+    expect(cards.find((c) => c.key === 'me-unit')).toMatchObject({ label: 'Your spirit unit', big: b.personas.p1.unit!.name, picture: { emoji: b.personas.p1.unit!.emoji } });
+    expect(cards.find((c) => c.key === 'me-animal')?.label).toBe('Your animal doppelgänger');
+    expect(cards.find((c) => c.key === 'me-wisdom')).toMatchObject({ label: 'Words of wisdom for 2027', quote: b.personas.p1.wisdom });
+    for (const c of cards) expect([c.label, c.big, ...c.lines].join(' ')).not.toMatch(broken);
+  });
+
+  it('without spirit units, the personal cards are just stats and awards', () => {
+    expect(buildPersonalCards(bundleWith(), 'p1').map((c) => c.key)).toEqual(['me-messages', 'me-reactions', 'me-time', 'me-awards']);
   });
 });

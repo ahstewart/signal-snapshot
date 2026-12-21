@@ -37,7 +37,49 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
   return out;
 }
 
-export function renderCard(card: StoryCard, index: number, title: string): HTMLCanvasElement {
+const PORTRAIT = 420;
+
+/** The card's portrait: an uploaded picture cropped to a circle, or an emoji on a coloured disc. */
+function drawPortrait(ctx: CanvasRenderingContext2D, picture: NonNullable<StoryCard['picture']>, x: number, y: number, image?: HTMLImageElement) {
+  const r = PORTRAIT / 2;
+  const cx = x + r;
+  const cy = y + r;
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.35)';
+  ctx.shadowBlur = 40;
+  ctx.shadowOffsetY = 12;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  const g = ctx.createRadialGradient(cx - r * 0.3, cy - r * 0.4, r * 0.1, cx, cy, r);
+  g.addColorStop(0, picture.colors?.[1] ?? '#8e54e9');
+  g.addColorStop(1, picture.colors?.[0] ?? '#4776e6');
+  ctx.fillStyle = g;
+  ctx.fill();
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.clip();
+  if (image) {
+    const s = Math.max(PORTRAIT / image.naturalWidth, PORTRAIT / image.naturalHeight);
+    ctx.drawImage(image, cx - (image.naturalWidth * s) / 2, cy - (image.naturalHeight * s) / 2, image.naturalWidth * s, image.naturalHeight * s);
+  } else {
+    ctx.font = `${Math.round(PORTRAIT * 0.55)}px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(picture.emoji, cx, cy + PORTRAIT * 0.04);
+  }
+  ctx.restore();
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, r - 7, 0, Math.PI * 2);
+  ctx.lineWidth = 14;
+  ctx.strokeStyle = 'rgba(255,255,255,0.9)';
+  ctx.stroke();
+  ctx.restore();
+}
+
+export function renderCard(card: StoryCard, index: number, title: string, image?: HTMLImageElement): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = W;
   canvas.height = H;
@@ -50,7 +92,7 @@ export function renderCard(card: StoryCard, index: number, title: string): HTMLC
   ctx.fillRect(0, 0, W, H);
 
   // Lay out first, then centre the block vertically.
-  type Row = { text: string; font: string; alpha: number; gap: number; size: number };
+  type Row = { text: string; font: string; alpha: number; gap: number; size: number; picture?: true };
   const rows: Row[] = [];
   const add = (text: string, weight: number, size: number, alpha: number, gap: number, upper = false) => {
     const font = `${weight} ${size}px ${FONT}`;
@@ -58,6 +100,7 @@ export function renderCard(card: StoryCard, index: number, title: string): HTMLC
     wrap(ctx, upper ? text.toUpperCase() : text, W - PAD * 2).forEach((t, k) => rows.push({ text: t, font, alpha, gap: k === 0 ? gap : 0, size }));
   };
   add(card.label, 700, 40, 0.85, 0, true);
+  if (card.picture) rows.push({ text: '', font: '', alpha: 1, gap: 40, size: PORTRAIT / 1.2, picture: true });
   if (card.big) {
     // Shrink long names until they fit on at most two lines.
     let size = 150;
@@ -76,6 +119,7 @@ export function renderCard(card: StoryCard, index: number, title: string): HTMLC
     add(sec.title, 800, 34, 0.8, 40, true);
     sec.lines.forEach((l, k) => add(l, 600, lineSize, 1, k === 0 ? 10 : lineGap));
   }
+  if (card.quote) add(`“${card.quote}”`, 800, 66, 1, 40);
   if (card.note) add(card.note, 400, 38, 0.88, 40);
 
   const lineHeight = (r: Row) => r.size * 1.2 + r.gap;
@@ -89,6 +133,13 @@ export function renderCard(card: StoryCard, index: number, title: string): HTMLC
   ctx.shadowOffsetY = 2;
   for (const r of rows) {
     y += r.gap;
+    if (r.picture && card.picture) {
+      ctx.save();
+      drawPortrait(ctx, card.picture, PAD, y, image);
+      ctx.restore();
+      y += PORTRAIT;
+      continue;
+    }
     ctx.font = r.font;
     ctx.globalAlpha = r.alpha;
     ctx.fillText(r.text, PAD, y);
@@ -116,7 +167,13 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(
 
 /** Render, then hand the PNG to the OS share sheet if there is one, else download it. Never uploads. */
 export async function saveCardImage(card: StoryCard, index: number, title: string): Promise<void> {
-  const blob = await new Promise<Blob | null>((res) => renderCard(card, index, title).toBlob(res, 'image/png'));
+  let image: HTMLImageElement | undefined;
+  if (card.picture?.image) {
+    image = new Image();
+    image.src = card.picture.image; // a data: URL from the bundle, never fetched from a server
+    await image.decode().catch(() => (image = undefined));
+  }
+  const blob = await new Promise<Blob | null>((res) => renderCard(card, index, title, image).toBlob(res, 'image/png'));
   if (!blob) return;
   const name = `${slug(title)}-${slug(card.key)}.png`;
   const file = new File([blob], name, { type: 'image/png' });

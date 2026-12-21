@@ -4,7 +4,7 @@ import { Image as ImageIcon } from '@mui/icons-material';
 import type { SnapshotBundle } from '../core/snapshot/types';
 import { GRADIENTS } from './format';
 import { saveCardImage } from './shareCard';
-import { buildStoryCards, isCompact, type StoryCard } from './storyCards';
+import { buildPersonalCards, buildStoryCards, isCompact, snapshotYear, type StoryCard } from './storyCards';
 
 export { buildStoryCards, type StoryCard } from './storyCards';
 
@@ -25,15 +25,49 @@ const SectionTitle: React.FC<{ children: React.ReactNode }> = ({ children }) => 
   <Typography sx={{ mt: 2, mb: 0.5, textTransform: 'uppercase', letterSpacing: 1.5, fontWeight: 800, fontSize: '0.8rem', opacity: 0.8 }}>{children}</Typography>
 );
 
-/** Wrapped-style, tap-through story. Tap right/left (or use arrow keys) to move. */
+/** An emoji on a coloured disc, or the creator's uploaded picture. */
+const Portrait: React.FC<{ picture: NonNullable<StoryCard['picture']> }> = ({ picture }) => (
+  <Box
+    role="img"
+    aria-label={picture.alt}
+    sx={{
+      width: { xs: 168, md: 210 },
+      height: { xs: 168, md: 210 },
+      my: 2,
+      borderRadius: '50%',
+      border: '6px solid rgba(255,255,255,0.9)',
+      boxShadow: '0 10px 30px rgba(0,0,0,0.35)',
+      overflow: 'hidden',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      background: `radial-gradient(circle at 35% 30%, ${picture.colors?.[1] ?? '#8e54e9'}, ${picture.colors?.[0] ?? '#4776e6'})`,
+      fontSize: { xs: '5.5rem', md: '7rem' },
+      lineHeight: 1,
+      textShadow: 'none',
+    }}
+  >
+    {picture.image ? <Box component="img" src={picture.image} alt="" sx={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : picture.emoji}
+  </Box>
+);
+
+const pickButton = { bgcolor: 'rgba(255,255,255,0.2)', color: 'white', textTransform: 'none', fontWeight: 700, '&:hover': { bgcolor: 'rgba(255,255,255,0.35)' } } as const;
+
+/**
+ * Wrapped-style, tap-through story. Tap right/left (or use arrow keys) to move. After the group cards it
+ * asks who's watching, then adds that person's own cards.
+ */
 const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: string) => void }> = ({ bundle, onPickPerson }) => {
   const { people } = bundle;
+  const groupCards = useMemo(() => buildStoryCards(bundle), [bundle]);
+  const [viewer, setViewer] = useState<string | null>(null);
+  const [i, setI] = useState(0);
   const cards = useMemo<StoryCard[]>(() => {
-    const out = buildStoryCards(bundle);
+    const out = [...groupCards];
     out.push({
-      key: 'you',
-      label: 'Now find yourself',
-      lines: ['Tap your name for your own page: your awards, rankings, reactions and more.'],
+      key: 'who',
+      label: 'Who are you?',
+      lines: ['Pick your name for a few cards about you.'],
       custom: () => (
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, justifyContent: 'center', mt: 2 }}>
           {people.map((p) => (
@@ -42,9 +76,10 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
               variant="contained"
               onClick={(e) => {
                 e.stopPropagation();
-                onPickPerson(p.id);
+                setViewer(p.id);
+                setI(groupCards.length + 1);
               }}
-              sx={{ bgcolor: 'rgba(255,255,255,0.2)', color: 'white', textTransform: 'none', fontWeight: 700, '&:hover': { bgcolor: 'rgba(255,255,255,0.35)' } }}
+              sx={{ ...pickButton, ...(p.id === viewer ? { bgcolor: 'rgba(255,255,255,0.45)' } : {}) }}
             >
               {p.name}
             </Button>
@@ -52,10 +87,28 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
         </Box>
       ),
     });
+    if (!viewer) return out;
+    const me = people.find((p) => p.id === viewer);
+    const year = snapshotYear(bundle);
+    out.push(...buildPersonalCards(bundle, viewer), {
+      key: 'me-end',
+      label: "That's a wrap",
+      big: `See you in ${year ? Number(year) + 1 : 'the next one'}, ${me?.name ?? ''}`,
+      lines: [],
+      custom: () => (
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mt: 3 }}>
+          <Button variant="contained" sx={pickButton} onClick={(e) => (e.stopPropagation(), onPickPerson(viewer))}>
+            Open {me?.name}'s full page
+          </Button>
+          <Button variant="contained" sx={pickButton} onClick={(e) => (e.stopPropagation(), setI(groupCards.length))}>
+            Pick someone else
+          </Button>
+        </Box>
+      ),
+    });
     return out;
-  }, [bundle, people, onPickPerson]);
+  }, [bundle, groupCards, people, viewer, onPickPerson]);
 
-  const [i, setI] = useState(0);
   const go = useCallback((d: number) => setI((x) => Math.max(0, Math.min(cards.length - 1, x + d))), [cards.length]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -97,6 +150,7 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
       </Box>
       <Box sx={{ px: { xs: 3, md: 5 }, py: { xs: 4, md: 6 }, display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: { xs: 'calc(100vh - 180px)', md: 580 } }}>
         <Label>{card.label}</Label>
+        {card.picture && <Portrait picture={card.picture} />}
         {card.big && <Big>{card.big}</Big>}
         {card.lines.map((l, k) => (
           <Line key={k} compact={compact}>
@@ -113,6 +167,9 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
             ))}
           </React.Fragment>
         ))}
+        {card.quote && (
+          <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.7rem', md: '2.2rem' }, lineHeight: 1.25, mt: 2 }}>“{card.quote}”</Typography>
+        )}
         {card.note && <Typography sx={{ mt: 2, opacity: 0.88, fontSize: { xs: '0.9rem', md: '1rem' } }}>{card.note}</Typography>}
         {card.custom?.()}
         {i === 0 && <Typography sx={{ mt: 4, opacity: 0.8 }}>Tap to continue →</Typography>}

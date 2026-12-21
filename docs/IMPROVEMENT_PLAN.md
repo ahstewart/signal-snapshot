@@ -391,6 +391,12 @@ It only needs a **sources table and a dedupe upsert**, so plan it into Phase 2.
       Identity Crisis, The Rebrander, Rage Quitter, The Bouncer, The Recruiter, Timelord. Pair awards
       (`coWinnerId`): Mutual Admiration Society, Biggest Fan. Records and habits: Main Character,
       The Essayist, Longest Laugh, Reply Guy, Necromancer, Hieroglyphics, Typo Patrol, Weekend Warrior.
+- [x] Personal story section (2026-12-20): after the group cards and awards, "Who are you?" lets a
+      viewer pick their name, then shows their year in numbers, reactions, when they text, their trophy
+      cabinet and, if the creator turned them on, a spirit unit (25), an animal doppelgänger (25) and
+      words of wisdom for next year (34 lines). Each unit/animal is won on an arbitrary stat, unique per
+      person, reshufflable, and fully editable in the builder (pick, name, reason, own picture).
+      Also shown on the person page.
 - [ ] Not built: events from the Desktop DB importer (group-v2-change / profile-change rows), calls and
       pins (only 1 of each in 6 months of the owner's export), top link domains (opt-in).
 - [ ] Remaining §4.4 metrics: median reply latency, link domains, calls/pins/polls from the Desktop DB,

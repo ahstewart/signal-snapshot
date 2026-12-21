@@ -112,7 +112,13 @@ or link to it (whoever owns it now controls those links).
     `CubeExplorer` (person × day × hour data), `PersonView`, `insights.ts` (streaks, badges, duos;
     pure and unit-tested), `shareCard.ts` (PNG via Canvas 2D), `ExploreView` (+ `CubeExplorer`
     filters) and `rankings.ts` (ranking titles/notes shared by story and Explore). `ui.tsx` holds the
-    coloured `Section`/`Tiles`/`Stat` blocks both pages use. The viewer no longer uses `components/Dashboard`
+    coloured `Section`/`Tiles`/`Stat` blocks both pages use. The story ends by asking "Who are you?"
+    and then shows that person's cards (`buildPersonalCards`). Optional spirit units, animal
+    doppelgängers and words of wisdom come from `personas.ts`: catalogs plus an arbitrary-stat
+    assignment that the builder runs (`components/PersonaEditor.tsx` for edits and uploaded pictures)
+    and stores resolved in `bundle.personas`. The viewer never re-assigns. Pictures are emoji or
+    uploaded `data:` JPEGs, never fetched. Avoid emoji newer than Emoji 12, which Windows 10 can't
+    draw. The viewer no longer uses `components/Dashboard`
     (that stays for the live app and the legacy `/s/` page). New bundle
     fields must be optional so older `.snap` files keep opening.
   - Publishing = drop the downloaded `.snap` into `frontend/public/snapshots/` and deploy.
@@ -197,7 +203,9 @@ That's intentional for the 2025 static snapshot; new Wrapped use `/w/...`.
   in any new SQL.
 - New analytics should take `{conversationIds, dateRange, timezone}` and respect all three.
 - Call everyone by name, including the person who made the export: never "You"/"me". Anyone in the
-  group may be reading a Wrapped. Fallback names live in `core/importers/names.ts`.
+  group may be reading a Wrapped. Fallback names live in `core/importers/names.ts`. The one exception
+  is the card labels after a viewer picks their own name in the story ("Your spirit unit"); the
+  text on those cards still uses the name, because those cards are also saved as share images.
 - Use the user's IANA timezone (`Intl.DateTimeFormat().resolvedOptions().timeZone`) for hour and day
   bucketing. Don't hardcode offsets.
 - Windows dev machine. The Bash tool is Git Bash; PowerShell is also available.

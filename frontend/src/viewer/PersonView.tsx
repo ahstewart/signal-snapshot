@@ -11,15 +11,53 @@ import {
   Forum as ForumIcon,
   Insights as InsightsIcon,
   ThumbUp as ThumbIcon,
+  AutoAwesome as SparkleIcon,
 } from '@mui/icons-material';
-import type { SnapshotBundle } from '../core/snapshot/types';
+import type { PersonaPick, SnapshotBundle } from '../core/snapshot/types';
 import { awardAmount } from '../utils/awardText';
 import { fmtHour, fmtNum, GRADIENTS } from './format';
 import { badgesFor, ordinalBadge, talksMostWith } from './insights';
+import { isImageDataUrl } from './personas';
+import { snapshotYear } from './storyCards';
 import { ACCENT, Bars, EmojiChips, Section, Stat, SubTitle, Tiles } from './ui';
 
 const DAY_LABELS = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/** A spirit unit or animal: portrait, name and the reason for it. */
+const PersonaCard: React.FC<{ kind: string; pick: PersonaPick }> = ({ kind, pick }) => (
+  <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', p: 2, borderRadius: 2, bgcolor: `${ACCENT.persona}0d`, border: `1px solid ${ACCENT.persona}33` }}>
+    <Box
+      role="img"
+      aria-label={pick.name}
+      sx={{
+        flex: '0 0 auto',
+        width: 96,
+        height: 96,
+        borderRadius: '50%',
+        overflow: 'hidden',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        fontSize: '3.2rem',
+        border: '4px solid white',
+        boxShadow: 2,
+        background: `radial-gradient(circle at 35% 30%, ${pick.colors?.[1] ?? '#8e54e9'}, ${pick.colors?.[0] ?? '#4776e6'})`,
+      }}
+    >
+      {isImageDataUrl(pick.image) ? <Box component="img" src={pick.image} alt="" sx={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : pick.emoji}
+    </Box>
+    <Box sx={{ minWidth: 0 }}>
+      <Typography variant="body2" sx={{ fontWeight: 700, color: ACCENT.persona, textTransform: 'uppercase', letterSpacing: 1 }}>
+        {kind}
+      </Typography>
+      <Typography sx={{ fontWeight: 900, fontSize: '1.25rem', lineHeight: 1.2 }}>{pick.name}</Typography>
+      <Typography variant="body2" sx={{ mt: 0.5 }}>
+        {pick.blurb}
+      </Typography>
+    </Box>
+  </Box>
+);
 
 /** One person's page in a snapshot. */
 const PersonView: React.FC<{ bundle: SnapshotBundle; personId: string }> = ({ bundle, personId }) => {
@@ -38,6 +76,9 @@ const PersonView: React.FC<{ bundle: SnapshotBundle; personId: string }> = ({ bu
   const partnerName = partner && bundle.people.find((p) => p.id === partner.personId)?.name;
   const words = bundle.words?.[personId] ?? [];
   const topGiven = bundle.cube.topEmojiGiven[personId] ?? [];
+  const persona = bundle.personas?.[personId];
+  const year = snapshotYear(bundle);
+  const nextYear = year ? Number(year) + 1 : 'the year ahead';
   const topReceived = bundle.cube.topEmojiReceived[personId] ?? [];
 
   // Their place in the reaction rankings (top 3 only); the rankings carry display names.
@@ -193,6 +234,21 @@ const PersonView: React.FC<{ bundle: SnapshotBundle; personId: string }> = ({ bu
               />
             ))}
           </Stack>
+        </Section>
+      )}
+
+      {persona && (persona.unit || persona.animal || persona.wisdom) && (
+        <Section title="Spirit unit, animal and wisdom" subtitle="Assigned on deeply scientific grounds" icon={<SparkleIcon fontSize="small" />} accent={ACCENT.persona}>
+          <Tiles min={300} phoneCols={1}>
+            {persona.unit && <PersonaCard kind="Spirit unit" pick={persona.unit} />}
+            {persona.animal && <PersonaCard kind="Animal doppelgänger" pick={persona.animal} />}
+          </Tiles>
+          {persona.wisdom && (
+            <Box sx={{ mt: 2, borderLeft: `4px solid ${ACCENT.persona}`, pl: 2 }}>
+              <SubTitle>Words of wisdom for {nextYear}</SubTitle>
+              <Typography sx={{ fontWeight: 700, fontSize: '1.15rem' }}>“{persona.wisdom}”</Typography>
+            </Box>
+          )}
         </Section>
       )}
 

@@ -8,7 +8,8 @@ import { featuredAwards } from '../core/snapshot/featured';
 import { awardAmount } from '../utils/awardText';
 import { fmtDay, fmtHour, fmtNum, fmtRange } from './format';
 import { per100, RANKING_DEFS } from './rankings';
-import { busiestMonth, conversationPairs, fmtMonth, fmtShortMonth, longestSilence, longestStreak, monthlyMvps } from './insights';
+import { badgesFor, busiestMonth, conversationPairs, fmtMonth, fmtShortMonth, longestSilence, longestStreak, monthlyMvps, ordinalBadge, talksMostWith } from './insights';
+import { isImageDataUrl, personFeatures } from './personas';
 
 /** A story card as plain data, so the same card renders on screen and as a PNG share image. */
 export interface StoryCard {
@@ -20,6 +21,10 @@ export interface StoryCard {
   sections?: { title: string; lines: string[] }[];
   /** A short explanation of what the card measures. */
   note?: string;
+  /** A portrait: an emoji on a coloured disc, or an uploaded picture. */
+  picture?: { emoji: string; colors?: [string, string]; image?: string; alt: string };
+  /** A line shown large, e.g. words of wisdom. */
+  quote?: string;
   /** Interactive cards (e.g. "find yourself") aren't shareable as images. */
   custom?: () => ReactNode;
 }
@@ -28,7 +33,7 @@ export interface StoryCard {
 export const isCompact = (c: StoryCard) => c.lines.length + (c.sections ?? []).reduce((n, s) => n + s.lines.length + 1, 0) > 7;
 
 /** "2026" when the snapshot covers a single calendar year, else null. */
-function snapshotYear(b: SnapshotBundle): string | null {
+export function snapshotYear(b: SnapshotBundle): string | null {
   const year = (ms: number) => new Intl.DateTimeFormat('en-US', { year: 'numeric', timeZone: b.meta.timeZone }).format(ms);
   const first = b.meta.startMs != null ? year(b.meta.startMs) : b.cube.days[0]?.slice(0, 4);
   const last = b.meta.endMs != null ? year(b.meta.endMs) : b.cube.days[b.cube.days.length - 1]?.slice(0, 4);
@@ -211,6 +216,107 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
       lines: [awardAmount(award.count, award.suffix)],
       note: award.description,
     });
+  }
+  return out;
+}
+
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+
+/**
+ * The cards a viewer gets after picking their own name: their stats, awards, then (when the creator
+ * turned them on) their spirit unit, animal doppelgänger and words of wisdom.
+ */
+export function buildPersonalCards(bundle: SnapshotBundle, personId: string): StoryCard[] {
+  const { people, analytics: a } = bundle;
+  const person = people.find((p) => p.id === personId);
+  const f = personFeatures(bundle).find((x) => x.id === personId);
+  if (!person || !f) return [];
+  const name = (id: string) => people.find((p) => p.id === id)?.name ?? '?';
+  const out: StoryCard[] = [];
+  const total = a.kpis.total_messages;
+
+  const rank = 1 + people.filter((p) => p.messages > person.messages).length;
+  out.push({
+    key: 'me-messages',
+    label: `${person.name}'s year`,
+    big: fmtNum(person.messages),
+    lines: [
+      person.messages === 1 ? 'message sent' : 'messages sent',
+      ...(person.messages ? [`#${rank} of ${people.length} in the chat, ${pct(person.messages, total)}% of all messages.`] : []),
+      ...(f.activeDays ? [`Active on ${fmtNum(f.activeDays)} of ${fmtNum(bundle.cube.days.length)} days.`] : []),
+      ...(f.peak && f.peak.count > 1 ? [`Biggest day: ${fmtDay(f.peak.day)}, with ${fmtNum(f.peak.count)} messages.`] : []),
+      ...(f.streak >= 3 ? [`Longest streak: ${fmtNum(f.streak)} days in a row.`] : []),
+    ],
+  });
+
+  const ind = bundle.individual[personId];
+  if (person.reactionsGiven || person.reactionsReceived) {
+    out.push({
+      key: 'me-reactions',
+      label: `${person.name}'s reactions`,
+      big: f.topEmoji ?? undefined,
+      lines: [
+        ...(f.topEmoji ? [`${f.name}'s go-to reaction`] : []),
+        `Gave ${fmtNum(person.reactionsGiven)}, received ${fmtNum(person.reactionsReceived)}.`,
+        ...(ind?.receivedMostReactionsFrom ? [`Biggest fan: ${ind.receivedMostReactionsFrom.name} (${fmtNum(ind.receivedMostReactionsFrom.count)} reactions)`] : []),
+        ...(ind?.reactedToMost ? [`Reacted to most: ${ind.reactedToMost.name} (${fmtNum(ind.reactedToMost.count)})`] : []),
+      ],
+    });
+  }
+
+  if (person.messages > 0) {
+    const hour = f.hours.reduce((best, c, h) => (c > f.hours[best] ? h : best), 0);
+    const day = f.weekdays.reduce((best, c, d) => (c > f.weekdays[best] ? d : best), 0);
+    const partner = talksMostWith(bundle, personId);
+    out.push({
+      key: 'me-time',
+      label: `When ${person.name} texts`,
+      big: fmtHour(hour),
+      lines: [
+        'peak hour',
+        `Favourite day: ${WEEKDAYS[day]}.`,
+        ...(f.night >= 0.05 ? [`${Math.round(f.night * 100)}% of their messages were sent between midnight and 5 AM.`] : []),
+        ...(partner ? [`Partner in crime: ${name(partner.personId)} (${fmtNum(partner.count)} back-and-forths).`] : []),
+      ],
+    });
+  }
+
+  const won = Object.values(a.awards ?? {}).filter((w) => w.winnerId === personId || w.coWinnerId === personId);
+  const badges = badgesFor(bundle, personId).map(ordinalBadge);
+  out.push(
+    won.length
+      ? {
+          key: 'me-awards',
+          label: `${person.name}'s trophy cabinet`,
+          big: `${won.length} award${won.length === 1 ? '' : 's'}`,
+          lines: won.slice(0, 6).map((w) => `🏆 ${w.title ?? ''}`),
+          sections: badges.length ? [{ title: 'Rankings', lines: badges.slice(0, 3) }] : [],
+          note: won.length > 6 ? `Plus ${won.length - 6} more on ${person.name}'s page.` : undefined,
+        }
+      : {
+          key: 'me-awards',
+          label: `${person.name}'s trophy cabinet`,
+          big: 'Empty',
+          lines: ['No awards this year. Plenty of room on the shelf.', ...badges.slice(0, 3)],
+        },
+  );
+
+  const persona = bundle.personas?.[personId];
+  const portrait = (p: { emoji: string; colors?: [string, string]; image?: string; name: string }) => ({
+    emoji: p.emoji,
+    colors: p.colors,
+    image: isImageDataUrl(p.image) ? p.image : undefined,
+    alt: p.name,
+  });
+  if (persona?.unit) {
+    out.push({ key: 'me-unit', label: 'Your spirit unit', picture: portrait(persona.unit), big: persona.unit.name, lines: [persona.unit.blurb] });
+  }
+  if (persona?.animal) {
+    out.push({ key: 'me-animal', label: 'Your animal doppelgänger', picture: portrait(persona.animal), big: persona.animal.name, lines: [persona.animal.blurb] });
+  }
+  if (persona?.wisdom) {
+    const year = snapshotYear(bundle);
+    out.push({ key: 'me-wisdom', label: `Words of wisdom for ${year ? Number(year) + 1 : 'the year ahead'}`, lines: [], quote: persona.wisdom });
   }
   return out;
 }

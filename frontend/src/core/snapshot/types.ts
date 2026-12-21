@@ -36,6 +36,26 @@ export interface SnapshotCube {
   replies?: [number, number, number][];
 }
 
+/** A spirit unit or animal doppelgänger: picked from a catalog by an arbitrary stat, or set by the creator. */
+export interface PersonaPick {
+  /** Catalog id, when it came from the catalog. */
+  id?: string;
+  name: string;
+  emoji: string;
+  blurb: string;
+  /** Background colours for the emoji portrait. */
+  colors?: [string, string];
+  /** A picture the creator uploaded, as a small JPEG data: URL. */
+  image?: string;
+}
+
+/** The personal end of the story, shown to a viewer after they pick their own name. */
+export interface Persona {
+  unit?: PersonaPick;
+  animal?: PersonaPick;
+  wisdom?: string;
+}
+
 export interface SnapshotBundle {
   schemaVersion: typeof SNAPSHOT_SCHEMA_VERSION;
   generator: 'signal-snapshot';
@@ -57,4 +77,6 @@ export interface SnapshotBundle {
   blurbs: Record<string, string>;
   /** personId -> signature words. Only present when the creator opted in and reviewed them. */
   words?: Record<string, { word: string; count: number }[]>;
+  /** personId -> spirit unit, animal doppelgänger and words of wisdom. Only when the creator turned them on. */
+  personas?: Record<string, Persona>;
 }
