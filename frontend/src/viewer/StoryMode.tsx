@@ -85,6 +85,21 @@ const Item: React.FC<{ item: CardItem; compact: boolean }> = ({ item, compact })
       </Box>
     );
   }
+  if (item.kind === 'award') {
+    return (
+      <Box sx={{ display: 'flex', gap: 1.5, alignItems: 'flex-start', py }}>
+        <Box sx={{ fontSize: compact ? '1.2rem' : '1.35rem', lineHeight: 1.2, flexShrink: 0 }} aria-hidden>
+          🏆
+        </Box>
+        <Box sx={{ minWidth: 0 }}>
+          <Typography sx={{ fontWeight: 700, fontSize: compact ? '1rem' : '1.1rem', lineHeight: 1.25 }}>{item.title}</Typography>
+          {item.description && (
+            <Typography sx={{ fontWeight: 400, fontSize: compact ? '0.82rem' : '0.9rem', opacity: 0.82, lineHeight: 1.35, mt: 0.25 }}>{item.description}</Typography>
+          )}
+        </Box>
+      </Box>
+    );
+  }
   return <Typography sx={{ py, fontWeight: 400, fontSize: compact ? '1rem' : '1.08rem', lineHeight: 1.45 }}>{item.text}</Typography>;
 };
 
@@ -99,8 +114,9 @@ const Panel: React.FC<{ items: CardItem[]; sections: { title: string; items: Car
   return (
     <Box sx={{ mt: 3, px: 2, py: compact ? 1 : 1.5, borderRadius: 3, bgcolor: 'rgba(0,0,0,0.2)', textShadow: 'none' }}>
       {rows(items)}
-      {sections.map((sec) => (
-        <Box key={sec.title} sx={{ mt: items.length ? 1.5 : 0, pt: items.length ? 1.5 : 0, borderTop: items.length ? '1px solid rgba(255,255,255,0.35)' : 'none' }}>
+      {sections.map((sec, k) => (
+        // A clear line between sections, and between the main rows and the first section.
+        <Box key={sec.title} sx={(k || items.length) ? { mt: 1.5, pt: 1.5, borderTop: '1px solid rgba(255,255,255,0.35)' } : {}}>
           <Typography sx={{ textTransform: 'uppercase', letterSpacing: 1.5, fontWeight: 800, fontSize: '0.72rem', opacity: 0.8, mb: 0.5 }}>{sec.title}</Typography>
           {rows(sec.items)}
         </Box>

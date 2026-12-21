@@ -76,7 +76,7 @@ describe('Wrapped story', () => {
     expect(rankIntro).toBeGreaterThan(0);
     expect(funniest).toBeGreaterThan(rankIntro);
     expect(awardIntro).toBeGreaterThan(lastRank);
-    expect(firstAward).toBe(awardIntro + (cards[awardIntro + 1].key === 'quiz-award' ? 2 : 1));
+    expect(firstAward).toBe(awardIntro + 1);
     expect(cards[rankIntro]).toMatchObject({ big: 'The rankings', lines: [] });
     expect(cards[awardIntro]).toMatchObject({ label: 'Next up', big: 'Some awards', lines: [], note: expect.stringMatching(/Every other award/) });
     expect(cards[funniest].lines.length).toBeLessThanOrEqual(10);
@@ -300,12 +300,31 @@ describe('quizzes', () => {
     expect(funny.options[funny.answer]).toBe(b.analytics.funniestUsers[0].name);
 
     const award = at('quiz-award');
-    expect(award).toBe(at('awards-intro') + 1);
+    // The award quiz comes after the last award card.
+    expect(award).toBe(cards.map((c) => c.key).findLastIndex((k) => k.startsWith('award-')) + 1);
     const q = cards[award].quiz!;
     const won = Object.entries(b.analytics.awards).find(([, w]) => q.question === `Who won ${w.title}?`);
     expect(won).toBeDefined();
     expect(won![0]).not.toBe('most_messages_sent');
     expect(q.options[q.answer]).toBe(won![1].winner);
+  });
+});
+
+describe('trophy cabinet', () => {
+  it('lists awards with their descriptions, apart from the rankings', () => {
+    const b = bundleWith();
+    const winner = Object.values(b.analytics.awards).find((w) => w.winnerId)!;
+    const cards = buildPersonalCards(b, winner.winnerId!);
+    const cabinet = cards.find((c) => c.key === 'me-awards')!;
+    expect(cabinet.lines).toEqual([]);
+    const layout = cardLayout(cabinet);
+    expect(layout.caption).toBeUndefined();
+    expect(layout.items).toEqual([]);
+    const [awards, ...rest] = layout.sections;
+    expect(awards.title).toBe('Awards');
+    expect(awards.items.every((i) => i.kind === 'award')).toBe(true);
+    expect(awards.items).toContainEqual({ kind: 'award', title: winner.title, description: winner.description || undefined });
+    expect(rest.map((r) => r.title)).toEqual(rest.length ? ['Rankings'] : []);
   });
 });
 

@@ -166,6 +166,20 @@ function itemBlock(ctx: Ctx, item: CardItem, compact: boolean, x: number, width:
     const value = textBlock(ctx, valueText, `600 ${size}px ${FONT}`, size, width, x, 1, 1.25);
     return { h: label.h + 6 + value.h + 20, draw: (y) => (label.draw(y + 10), value.draw(y + 10 + label.h + 6)) };
   }
+  if (item.kind === 'award') {
+    const indent = 72;
+    const title = textBlock(ctx, item.title, `700 ${size}px ${FONT}`, size, width - indent, x + indent, 1, 1.2);
+    const desc = item.description ? textBlock(ctx, item.description, `400 ${Math.round(size * 0.72)}px ${FONT}`, Math.round(size * 0.72), width - indent, x + indent, 0.82, 1.35) : null;
+    return {
+      h: title.h + (desc ? 6 + desc.h : 0) + 24,
+      draw: (y) => {
+        ctx.font = `${size}px ${FONT}`;
+        ctx.fillText('🏆', x, y + 12);
+        title.draw(y + 12);
+        desc?.draw(y + 12 + title.h + 6);
+      },
+    };
+  }
   const t = textBlock(ctx, item.text, `400 ${size}px ${FONT}`, size, width, x, 1, 1.4);
   return { h: t.h + 20, draw: (y) => t.draw(y + 10) };
 }

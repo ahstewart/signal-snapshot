@@ -262,6 +262,12 @@ export const AWARD_DEFS: Record<string, AwardDef> = {
   self_reactor: { title: 'Self-Reactor', suffix: 'reactions to their own messages', description: 'Reacted to their own messages the most' },
   interrogator: { title: 'The Interrogator', suffix: 'questions asked', description: 'Sent the most messages with a question mark' },
   caps_lock: { title: 'CAPS LOCK', suffix: 'all-caps messages', description: 'SENT THE MOST MESSAGES IN ALL CAPS' },
+  no_punctuation: {
+    title: 'Aprostrophe? Never Met Her',
+    suffix: 'punctuation marks per 100 letters',
+    description: 'Used the least punctuation for how much they typed',
+  },
+  low_talker: { title: 'Low Talker', suffix: '% of letters were capitals', description: 'Used the fewest capital letters for how much they typed' },
   laugh_track: { title: 'Laugh Track', suffix: 'laughs typed', description: 'Typed the most "haha", "lol", "lmao", 😂 and friends' },
   evidence_destroyer: { title: 'Evidence Destroyer', suffix: 'messages deleted', description: 'Deleted the most messages after sending them' },
   link_dumper: { title: 'Link Dumper', suffix: 'links shared', description: 'Shared the most links' },
@@ -425,6 +431,10 @@ const EMOJI_RE = /\p{Extended_Pictographic}/gu;
 const LONG_LAUGH_RE = /\b[ah]*(?:ha){3,}[ah]*\b/gi;
 /** "*their" or "their*": a follow-up fixing a typo. */
 const TYPO_RE = /^\*[^\s*]{2,30}$|^[^\s*]{2,30}\*$/u;
+/** Links are all punctuation; they'd skew the punctuation and capitals counts. */
+const URL_RE = /https?:\/\/\S+|\bwww\.\S+/giu;
+/** Enough typing to judge someone's punctuation and capitals: about 40 short messages' worth. */
+const MIN_STYLE_LETTERS = 200;
 
 /** Who/when events from the JSON export, scoped like messages (by conversation and time). */
 function eventAwards(db: Database, f: Filters, set: (key: string, entries: [string, number][]) => void) {
@@ -622,6 +632,8 @@ function habitAwards(
   const emojis = new Map<string, number>();
   const longestLaugh = new Map<string, number>();
   const typos = new Map<string, number>();
+  // Per person: letters typed, punctuation marks, and capitals among letters that have a case.
+  const style = new Map<string, { letters: number; punct: number; cased: number; upper: number }>();
   const bump = (m: Map<string, number>, k: string, by = 1) => m.set(k, (m.get(k) ?? 0) + by);
   const stmt = db.prepare(`SELECT m.author_id, m.body FROM message m WHERE ${s.sql} AND m.kind != 'deleted' AND m.body IS NOT NULL AND m.body != ''`);
   try {
@@ -638,6 +650,14 @@ function habitAwards(
       if (e) bump(emojis, id, e);
       for (const m of body.match(LONG_LAUGH_RE) ?? []) longestLaugh.set(id, Math.max(longestLaugh.get(id) ?? 0, m.length));
       if (TYPO_RE.test(body.trim())) bump(typos, id);
+      const text = body.replace(URL_RE, ' ');
+      let st = style.get(id);
+      if (!st) style.set(id, (st = { letters: 0, punct: 0, cased: 0, upper: 0 }));
+      st.letters += text.match(/\p{L}/gu)?.length ?? 0;
+      st.punct += text.match(/\p{P}/gu)?.length ?? 0;
+      const upper = text.match(/\p{Lu}/gu)?.length ?? 0;
+      st.upper += upper;
+      st.cased += upper + (text.match(/\p{Ll}/gu)?.length ?? 0);
     }
   } finally {
     stmt.free();
@@ -649,6 +669,17 @@ function habitAwards(
   set('hieroglyphics', [...emojis.entries()]);
   set('longest_laugh', [...longestLaugh.entries()].filter(([, n]) => n >= 8));
   set('typo_patrol', [...typos.entries()]);
+  const styled = [...style.entries()].filter(([id]) => active.has(id));
+  set(
+    'no_punctuation',
+    styled.filter(([, x]) => x.letters >= MIN_STYLE_LETTERS).map(([id, x]) => [id, round((x.punct * 100) / x.letters, 1)] as [string, number]),
+    true,
+  );
+  set(
+    'low_talker',
+    styled.filter(([, x]) => x.cased >= MIN_STYLE_LETTERS).map(([id, x]) => [id, round((x.upper * 100) / x.cased, 1)] as [string, number]),
+    true,
+  );
   set(
     'evidence_destroyer',
     all<{ id: string; n: number }>(db, `SELECT m.author_id AS id, COUNT(*) AS n FROM message m WHERE ${s.sql} AND m.kind = 'deleted' GROUP BY m.author_id`, s.params).map(

@@ -18,8 +18,11 @@ export interface StoryCard {
   label: string;
   big?: string;
   lines: string[];
-  /** Headed groups of lines after the main ones, e.g. "Runner-ups". */
-  sections?: { title: string; lines: string[] }[];
+  /**
+   * Headed groups of lines after the main ones, e.g. "Runner-ups". In an `awards` section each line is
+   * "Title — description".
+   */
+  sections?: { title: string; lines: string[]; awards?: boolean }[];
   /** A short explanation of what the card measures. */
   note?: string;
   /** A portrait: an emoji on a coloured disc, or an uploaded picture. */
@@ -101,7 +104,16 @@ export const isCompact = (c: StoryCard) => c.lines.length + (c.sections ?? []).r
 export type CardItem =
   | { kind: 'ranked'; rank: number; name: string; value: string; detail?: string }
   | { kind: 'fact'; label: string; value: string; detail?: string }
+  | { kind: 'award'; title: string; description?: string }
   | { kind: 'text'; text: string };
+
+export const AWARD_SEPARATOR = ' — ';
+
+/** "Night Owl — Sent the most messages after midnight" -> an award item. */
+export function parseAwardLine(line: string): CardItem {
+  const at = line.indexOf(AWARD_SEPARATOR);
+  return at < 0 ? { kind: 'award', title: line } : { kind: 'award', title: line.slice(0, at), description: line.slice(at + AWARD_SEPARATOR.length) };
+}
 
 /** "Ann (12 given)" -> ["Ann", "12 given"]; a trailing full stop is dropped. */
 function splitDetail(v: string): [string, string | undefined] {
@@ -144,7 +156,7 @@ export function cardLayout(card: StoryCard): CardLayout {
   return {
     caption,
     items: lines.map(parseCardLine),
-    sections: (card.sections ?? []).map((s) => ({ title: s.title, items: s.lines.map(parseCardLine) })),
+    sections: (card.sections ?? []).map((s) => ({ title: s.title, items: s.lines.map(s.awards ? parseAwardLine : parseCardLine) })),
   };
 }
 
@@ -366,6 +378,16 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
       note: 'Every other award is waiting on the Explore tab.',
     });
   }
+  for (const key of featured) {
+    const award = a.awards[key];
+    out.push({
+      key: `award-${key}`,
+      label: `🏆 ${award.title ?? key}`,
+      big: award.winner ?? '',
+      lines: [awardAmount(award.count, award.suffix)],
+      note: award.description,
+    });
+  }
   const quizKey =
     people.length >= 3
       ? [...Object.keys(a.awards).filter((k) => k.startsWith('custom:')), ...QUIZ_AWARDS].find((k) => {
@@ -385,16 +407,6 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
         ...choices(award.winner!, shuffled(names, `${meta.title}|award`), `${meta.title}|${quizKey}`),
         reveal: [`${award.winner}: ${awardAmount(award.count, award.suffix)}.`],
       },
-    });
-  }
-  for (const key of featured) {
-    const award = a.awards[key];
-    out.push({
-      key: `award-${key}`,
-      label: `🏆 ${award.title ?? key}`,
-      big: award.winner ?? '',
-      lines: [awardAmount(award.count, award.suffix)],
-      note: award.description,
     });
   }
   return out;
@@ -465,21 +477,31 @@ export function buildPersonalCards(bundle: SnapshotBundle, personId: string): St
 
   const won = Object.values(a.awards ?? {}).filter((w) => w.winnerId === personId || w.coWinnerId === personId);
   const badges = badgesFor(bundle, personId).map(ordinalBadge);
+  const ranks = badges.length ? [{ title: 'Rankings', lines: badges.slice(0, 3) }] : [];
+  const SHOWN_AWARDS = 5;
   out.push(
     won.length
       ? {
           key: 'me-awards',
           label: `${person.name}'s trophy cabinet`,
           big: `${won.length} award${won.length === 1 ? '' : 's'}`,
-          lines: won.slice(0, 6).map((w) => `🏆 ${w.title ?? ''}`),
-          sections: badges.length ? [{ title: 'Rankings', lines: badges.slice(0, 3) }] : [],
-          note: won.length > 6 ? `Plus ${won.length - 6} more on ${person.name}'s page.` : undefined,
+          lines: [],
+          sections: [
+            {
+              title: 'Awards',
+              awards: true,
+              lines: won.slice(0, SHOWN_AWARDS).map((w) => [w.title ?? '', w.description].filter(Boolean).join(AWARD_SEPARATOR)),
+            },
+            ...ranks,
+          ],
+          note: won.length > SHOWN_AWARDS ? `Plus ${won.length - SHOWN_AWARDS} more on ${person.name}'s page.` : undefined,
         }
       : {
           key: 'me-awards',
           label: `${person.name}'s trophy cabinet`,
           big: 'Empty',
-          lines: ['No awards this year. Plenty of room on the shelf.', ...badges.slice(0, 3)],
+          lines: ['No awards this year. Plenty of room on the shelf.'],
+          sections: ranks,
         },
   );
 
