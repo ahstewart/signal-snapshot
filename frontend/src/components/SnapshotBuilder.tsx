@@ -25,7 +25,7 @@ import type { BuiltSnapshot, SnapshotOptions } from '../core/snapshot/build';
 import { encodeSnapshotFile, encryptSnapshot, newSnapshotId } from '../core/snapshot/codec';
 import type { Award, Conversation, CustomAwardDef, Filters, User } from '../core/types';
 import { SnapshotView } from '../viewer/SnapshotViewer';
-import { assignPersonas, type PersonaOverride } from '../viewer/personas';
+import { assignPersonas, type PersonaOverride } from './personas';
 import { snapshotYear } from '../viewer/storyCards';
 import type { SnapshotBundle } from '../core/snapshot/types';
 import PersonaEditor from './PersonaEditor';

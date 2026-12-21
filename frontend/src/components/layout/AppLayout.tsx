@@ -96,8 +96,8 @@ const AppLayout: React.FC<AppLayoutProps> = ({
   if (!isSnapshotMode) {
     menuItems.push(
       { text: '1:1 Stats', icon: <ChatIcon />, path: `${basePath}/oneonones` },
-      { text: 'Create Wrapped', icon: <AutoAwesomeIcon />, path: `${basePath}/snapshot` },
     );
+    if (__WRAPPED_BUILDER__) menuItems.push({ text: 'Create Wrapped', icon: <AutoAwesomeIcon />, path: `${basePath}/snapshot` });
   }
 
   return (
@@ -176,6 +176,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
                     Data sources
                   </Button>
 
+                  {__WRAPPED_BUILDER__ && (
                   <Button
                     variant="contained"
                     color="primary"
@@ -198,6 +199,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
                   >
                     Create Wrapped
                   </Button>
+                  )}
                 </>
               )}
             </Box>
@@ -307,6 +309,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
                   <ListItemText primary="Data sources" />
                 </ListItemButton>
               </ListItem>
+              {__WRAPPED_BUILDER__ && (
               <ListItem disablePadding>
                 <ListItemButton 
                   component={Link}
@@ -319,6 +322,7 @@ const AppLayout: React.FC<AppLayoutProps> = ({
                   <ListItemText primary="Create Wrapped" />
                 </ListItemButton>
               </ListItem>
+              )}
             </>
           )}
         </List>

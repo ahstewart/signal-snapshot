@@ -397,6 +397,8 @@ It only needs a **sources table and a dedupe upsert**, so plan it into Phase 2.
       words of wisdom for next year (34 lines). Each unit/animal is won on an arbitrary stat, unique per
       person, reshufflable, and fully editable in the builder (pick, name, reason, own picture).
       Also shown on the person page.
+- [x] Wrapped creation made local-only (2026-12-20, owner's decision): `__WRAPPED_BUILDER__` build flag;
+      the public build has no builder or persona catalog, and `predeploy` checks that. The viewer stays public.
 - [ ] Not built: events from the Desktop DB importer (group-v2-change / profile-change rows), calls and
       pins (only 1 of each in 6 months of the owner's export), top link domains (opt-in).
 - [ ] Remaining §4.4 metrics: median reply latency, link domains, calls/pins/polls from the Desktop DB,

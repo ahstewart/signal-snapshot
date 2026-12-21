@@ -27,13 +27,14 @@ All frontend work happens in `frontend/` (Vite 8, Vitest, Playwright):
 cd frontend
 npm install
 npm start            # Vite dev server on :3000
-npm run build        # tsc --noEmit && vite build -> frontend/build
+npm run build        # PUBLIC build (no Wrapped builder): tsc --noEmit && vite build -> frontend/build
+npm run build:local  # owner build WITH the Wrapped builder (vite --mode owner). Never deploy it.
 npx tsc --noEmit     # type-check
 npm test             # Vitest unit tests (src/**/*.test.ts, Node, synthetic data only;
                      #   the first run after a package.json change can flake: rerun once)
 npm run fixture      # generate the synthetic Signal DB -> test-fixtures/synthetic-signal.sqlite
-npm run test:e2e     # Playwright (local Chrome, headless) against build/: run `npm run build` first
-npm run deploy       # builds, then pushes build/ to the gh-pages branch (GitHub Pages project site)
+npm run test:e2e     # build:local, then Playwright (local Chrome, headless) against build/
+npm run deploy       # public build + scripts/check-public-build.cjs, then pushes build/ to gh-pages
 ```
 
 **Privacy enforcement:**
@@ -87,7 +88,12 @@ or link to it (whoever owns it now controls those links).
   merges groups automatically when sources share messages, and otherwise suggests matches (members +
   title) in `MergeDialog` for the user to confirm.
 - **Routes:**
-  - `/app/{summary,groupchats,oneonones,individual,snapshot}` is the live app. `snapshot` is the
+  - **Wrapped creation is local-only** (owner's decision: the Wrapped is for their group). The builder
+  route, its "Create Wrapped" links and `components/{SnapshotBuilder,PersonaEditor,personas}` exist
+  only when `__WRAPPED_BUILDER__` is true (`npm start`, `build:local`; set in `vite.config.ts`). The
+  public build compiles them out, and `predeploy` fails if any builder string is in `build/`. Keep
+  builder-only code (in-jokes, the persona catalog) out of `src/viewer/`, which ships publicly.
+- `/app/{summary,groupchats,oneonones,individual,snapshot}` is the live app. `snapshot` is the
     Wrapped builder (`components/SnapshotBuilder.tsx`).
   - `/w/:id/:key` opens a published Wrapped: it fetches `snapshots/<id>.snap` from the same origin and
     decrypts it with the key from the URL fragment (never sent to a server).
@@ -114,14 +120,15 @@ or link to it (whoever owns it now controls those links).
     filters) and `rankings.ts` (ranking titles/notes shared by story and Explore). `ui.tsx` holds the
     coloured `Section`/`Tiles`/`Stat` blocks both pages use. The story ends by asking "Who are you?"
     and then shows that person's cards (`buildPersonalCards`). Optional spirit units, animal
-    doppelgängers and words of wisdom come from `personas.ts`: catalogs plus an arbitrary-stat
-    assignment that the builder runs (`components/PersonaEditor.tsx` for edits and uploaded pictures)
+    doppelgängers and words of wisdom come from `components/personas.ts` (builder-only): catalogs plus
+    an arbitrary-stat assignment over `viewer/personStats.ts` (`components/PersonaEditor.tsx` for edits and uploaded pictures)
     and stores resolved in `bundle.personas`. The viewer never re-assigns. Pictures are emoji or
     uploaded `data:` JPEGs, never fetched. Avoid emoji newer than Emoji 12, which Windows 10 can't
     draw. The viewer no longer uses `components/Dashboard`
     (that stays for the live app and the legacy `/s/` page). New bundle
     fields must be optional so older `.snap` files keep opening.
-  - Publishing = drop the downloaded `.snap` into `frontend/public/snapshots/` and deploy.
+  - Publishing = make the Wrapped with `npm start`, drop the downloaded `.snap` into
+    `frontend/public/snapshots/` and `npm run deploy`. The viewer (`/w/`, `/open`) stays public.
 - **`app/`** (Python) is not used by the frontend. `main.py`/`analytics.py` are an old FastAPI CSV
   prototype. `merge_dbs.py` (merges two Signal DBs, matching conversations by name), `chat_export.py`
   and `parse_by_user.py` (prepare per-user text for an external LLM) are one-off scripts with hardcoded

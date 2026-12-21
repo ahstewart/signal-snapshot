@@ -9,7 +9,7 @@ import { awardAmount } from '../utils/awardText';
 import { fmtDay, fmtHour, fmtNum, fmtRange } from './format';
 import { per100, RANKING_DEFS } from './rankings';
 import { badgesFor, busiestMonth, conversationPairs, fmtMonth, fmtShortMonth, longestSilence, longestStreak, monthlyMvps, ordinalBadge, talksMostWith } from './insights';
-import { isImageDataUrl, personFeatures } from './personas';
+import { isImageDataUrl, personFeatures } from './personStats';
 
 /** A story card as plain data, so the same card renders on screen and as a PNG share image. */
 export interface StoryCard {

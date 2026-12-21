@@ -4,7 +4,8 @@ import { buildSnapshot } from '../core/snapshot/build';
 import { defaultFeaturedAwards, featuredAwards } from '../core/snapshot/featured';
 import type { SnapshotBundle } from '../core/snapshot/types';
 import { loadSql } from '../core/testing/signalDb';
-import { ANIMALS, assignPersonas, personFeatures, UNITS, WISDOM, type PersonFeatures } from './personas';
+import { ANIMALS, assignPersonas, UNITS, WISDOM } from '../components/personas';
+import { personFeatures, type PersonFeatures } from './personStats';
 import { buildPersonalCards, buildStoryCards } from './storyCards';
 
 /** The Wrapped story's structure: welcome, separate messages/reactions, runner-ups, rankings, a few awards. */

@@ -17,7 +17,7 @@ import type { PersonaPick, SnapshotBundle } from '../core/snapshot/types';
 import { awardAmount } from '../utils/awardText';
 import { fmtHour, fmtNum, GRADIENTS } from './format';
 import { badgesFor, ordinalBadge, talksMostWith } from './insights';
-import { isImageDataUrl } from './personas';
+import { isImageDataUrl } from './personStats';
 import { snapshotYear } from './storyCards';
 import { ACCENT, Bars, EmojiChips, Section, Stat, SubTitle, Tiles } from './ui';
 

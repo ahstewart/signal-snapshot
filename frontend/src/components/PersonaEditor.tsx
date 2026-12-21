@@ -1,7 +1,7 @@
 import React from 'react';
 import { Box, Button, Divider, Grid, MenuItem, Stack, TextField, Typography } from '@mui/material';
 import type { PersonaPick, SnapshotBundle } from '../core/snapshot/types';
-import { ANIMALS, UNITS, isImageDataUrl, type CatalogEntry, type PersonaOverride, type PickOverride } from '../viewer/personas';
+import { ANIMALS, UNITS, isImageDataUrl, type CatalogEntry, type PersonaOverride, type PickOverride } from './personas';
 
 /** Square-crops and shrinks an uploaded picture to a small JPEG data: URL, entirely in the browser. */
 export async function toPortrait(file: File, size = 360): Promise<string> {

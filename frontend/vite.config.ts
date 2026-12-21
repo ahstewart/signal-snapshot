@@ -50,8 +50,14 @@ function cspPlugin(): Plugin {
 // Override with VITE_SITE_URL=... if the app moves. Never point this back at signalsnapshot.com (domain lost).
 process.env.VITE_SITE_URL ??= 'https://ahstewart.github.io/signal-snapshot/';
 
-export default defineConfig({
+export default defineConfig(({ command, mode }) => ({
   plugins: [react(), cspPlugin()],
+  define: {
+    // The Wrapped builder exists only on the owner's machine: `npm start` (serve) and `npm run build:local` (mode "owner").
+    // The public build (`npm run build`, used by deploy) compiles it out entirely; scripts/check-public-build.cjs
+    // verifies that before every deploy.
+    __WRAPPED_BUILDER__: JSON.stringify(command === 'serve' || mode === 'owner'),
+  },
   // Relative asset URLs: the same build works at a domain root or under a path such as
   // https://<user>.github.io/signal-snapshot/ (routing is in the URL fragment).
   base: './',
@@ -76,4 +82,4 @@ export default defineConfig({
     environment: 'node',
     testTimeout: 30_000,
   },
-});
+}));

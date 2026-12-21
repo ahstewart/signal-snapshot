@@ -8,7 +8,6 @@ import OneOnOnesPage from './components/OneOnOnesPage';
 import FilterBar from './components/FilterBar';
 import AppLayout from './components/layout/AppLayout';
 import ImportPanel from './components/ImportPanel';
-import SnapshotBuilder from './components/SnapshotBuilder';
 import MergeDialog from './components/MergeDialog';
 import SourcesDialog from './components/SourcesDialog';
 import type { MergeCandidate } from './core/merge';
@@ -18,6 +17,9 @@ import { defaultTimeZone } from './core/time';
 import { type Period, periodLabel, periodRange, yearsBetween } from './utils/period';
 import { pickSource } from './utils/pickSource';
 import { getAnalyticsClient, progressProxy } from './worker/client';
+
+/** Wrapped creation is local-only: in the public build this is null and the builder's code isn't emitted at all. */
+const SnapshotBuilder = __WRAPPED_BUILDER__ ? React.lazy(() => import('./components/SnapshotBuilder')) : null;
 
 const HARDCODED_SNAPSHOT_ID = '953c51df-299b-482d-a417-063640626354';
 
@@ -351,17 +353,21 @@ function App() {
             path="individual"
             element={<IndividualStats data={statsData} loading={false} error={null} users={users} selectedUser={selectedUser} onUserSelect={setSelectedUser} />}
           />
-          <Route
-            path="snapshot"
-            element={
-              <SnapshotBuilder
-                conversations={groupConversations}
-                filters={filters}
-                periodLabel={periodLabel(period)}
-                defaultConversationIds={selectedConversationIds}
-              />
-            }
-          />
+          {SnapshotBuilder && (
+            <Route
+              path="snapshot"
+              element={
+                <React.Suspense fallback={null}>
+                  <SnapshotBuilder
+                    conversations={groupConversations}
+                    filters={filters}
+                    periodLabel={periodLabel(period)}
+                    defaultConversationIds={selectedConversationIds}
+                  />
+                </React.Suspense>
+              }
+            />
+          )}
         </Route>
         <Route path="*" element={<Navigate to="/app/summary" replace />} />
       </Routes>
