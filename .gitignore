@@ -30,3 +30,6 @@ signal-export*/
 # Playwright output
 /frontend/test-results/
 /frontend/playwright-report/
+
+# The owner's private Wrapped defaults (group in-jokes such as renamed awards). Builder-only, never committed.
+/frontend/src/local/

@@ -62,6 +62,15 @@ interface BuilderSettings {
   personas?: { enabled: boolean; seed?: number; overrides: Record<string, PersonaOverride> };
 }
 
+type AwardOverrides = NonNullable<BuilderSettings['awardOverrides']>;
+
+/**
+ * The owner's own award names: src/local/award-names.json ({ awardKey: { title, description } }), gitignored
+ * so group in-jokes never reach the public repo. Missing on other machines, where this is {}.
+ */
+const LOCAL_AWARD_NAMES: AwardOverrides =
+  Object.values(import.meta.glob<{ default: AwardOverrides }>('../local/award-names.json', { eager: true }))[0]?.default ?? {};
+
 const download = (data: BlobPart, name: string, type: string) => {
   const url = URL.createObjectURL(new Blob([data], { type }));
   const a = document.createElement('a');
@@ -96,7 +105,7 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
     excludedPopularMessages: [],
     includeSignatureWords: false,
     excludedWords: [],
-    awardOverrides: {},
+    awardOverrides: { ...LOCAL_AWARD_NAMES },
   });
   const [descOpen, setDescOpen] = useState<string[]>([]);
   const toggleFeatured = (key: string) =>
@@ -239,7 +248,7 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
         const match = people.find((p) => [p.name, settings.nameOverrides[p.id]].some((n) => n?.toLowerCase() === name.toLowerCase()));
         if (match) blurbs[match.id] = text;
       }
-      setSettings((s) => ({ ...s, ...raw, version: 1, blurbs }));
+      setSettings((s) => ({ ...s, ...raw, version: 1, blurbs, awardOverrides: { ...LOCAL_AWARD_NAMES, ...(raw.awardOverrides ?? s.awardOverrides) } }));
     } catch {
       setError("That settings file couldn't be read.");
     }

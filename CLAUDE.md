@@ -93,6 +93,10 @@ or link to it (whoever owns it now controls those links).
   only when `__WRAPPED_BUILDER__` is true (`npm start`, `build:local`; set in `vite.config.ts`). The
   public build compiles them out, and `predeploy` fails if any builder string is in `build/`. Keep
   builder-only code (in-jokes, the persona catalog) out of `src/viewer/`, which ships publicly.
+- **`frontend/src/local/` is gitignored** and holds the owner's private builder defaults. Today that's
+  `award-names.json` (`{ awardKey: { title, description } }`), the starting `awardOverrides` for every
+  Wrapped. Put group in-jokes there, never in tracked code. The deploy check also fails if any string from
+  it shows up in the public build.
 - `/app/{summary,groupchats,oneonones,individual,snapshot}` is the live app. `snapshot` is the
     Wrapped builder (`components/SnapshotBuilder.tsx`).
   - `/w/:id/:key` opens a published Wrapped: it fetches `snapshots/<id>.snap` from the same origin and

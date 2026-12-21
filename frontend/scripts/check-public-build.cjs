@@ -11,6 +11,16 @@ const path = require('node:path');
 const dir = path.resolve(process.argv[2] || 'build');
 // Strings that only exist in the builder (components/SnapshotBuilder.tsx, PersonaEditor.tsx, personas.ts).
 const MARKERS = ['Create Wrapped', 'Create encrypted link', 'Show assignments', 'Andre the Giant', 'consult a ham'];
+// Plus every string in the owner's private, gitignored defaults (src/local/*.json), e.g. renamed awards.
+// Matched as whole quoted strings ("Rambler"), since a short name can occur inside an unrelated one.
+const LOCAL = [];
+const localDir = path.resolve(__dirname, '..', 'src', 'local');
+const strings = (v) => (typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.values(v).flatMap(strings) : []);
+if (fs.existsSync(localDir)) {
+  for (const f of fs.readdirSync(localDir).filter((n) => n.endsWith('.json'))) {
+    for (const t of strings(JSON.parse(fs.readFileSync(path.join(localDir, f), 'utf8')))) LOCAL.push(t);
+  }
+}
 
 const files = [];
 (function walk(d) {
@@ -29,6 +39,7 @@ const leaks = [];
 for (const f of files) {
   const text = fs.readFileSync(f, 'utf8');
   for (const m of MARKERS) if (text.includes(m)) leaks.push(`${path.relative(dir, f)}: "${m}"`);
+  for (const m of LOCAL) if (['"', "'", '`'].some((q) => text.includes(q + m + q))) leaks.push(`${path.relative(dir, f)}: "${m}" (src/local)`);
 }
 if (leaks.length) {
   console.error('check-public-build: the Wrapped builder is in this build. Deploy with `npm run build`, never build:local.\n  ' + leaks.join('\n  '));
