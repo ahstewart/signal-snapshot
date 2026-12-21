@@ -7,7 +7,7 @@ import type { SnapshotBundle } from '../core/snapshot/types';
 import { featuredAwards } from '../core/snapshot/featured';
 import { awardAmount } from '../utils/awardText';
 import { fmtDay, fmtHour, fmtNum, fmtRange } from './format';
-import { per100, RANKING_DEFS } from './rankings';
+import { per100, rankingRate, RANKING_DEFS } from './rankings';
 import { badgesFor, busiestMonth, conversationPairs, fmtMonth, fmtShortMonth, longestSilence, longestStreak, monthlyMvps, ordinalBadge, talksMostWith } from './insights';
 import { compareToGroup, COMPARE_MIN_MESSAGES, fmtRatio } from './compare';
 import { isImageDataUrl, personFeatures } from './personStats';
@@ -204,7 +204,7 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
     out.push({
       key: `rank-${r.key}`,
       label: r.title,
-      lines: a[r.key].slice(0, 10).map((u, i) => `#${i + 1}  ${u.name}: ${fmtNum(u.totalReacts)} ${r.unit} (${per100(u.rawRate ?? u.rate)} per 100)`),
+      lines: a[r.key].slice(0, 10).map((u, i) => `#${i + 1}  ${u.name}: ${fmtNum(u.totalReacts)} ${r.unit} (${per100(rankingRate(u))} per 100)`),
       note: r.note,
     });
   }

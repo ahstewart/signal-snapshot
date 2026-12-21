@@ -71,6 +71,9 @@ or link to it (whoever owns it now controls those links).
     and uses bound parameters only. Local hour/day buckets come from SQL UDFs (`local_hour`, `local_day`,
     `local_dow`) backed by `time.ts`, which is DST-correct. Awards carry their own
     title/suffix/description. Group in-jokes are `customAwards` (keyword or emoji), never hardcoded.
+    Reaction rankings (funniest, most loved…) order by a rate pulled toward the group average
+    (`shrunkRate`, prior of 50 messages; Funniest is laughs per laughed-at message with a prior of 25) and
+    store it as `adjustedRate`, which the viewer shows as "per 100". The cards only say "a formula" (owner's choice).
   - `engine.ts`: one long-lived canonical DB, multiple sources (`message.sources` bitmask).
 - **`src/worker/`**: `analytics.worker.ts` exposes the engine over Comlink. `client.ts` creates the
   worker (blob bootstrap) and passes the absolute WASM URL. The uploaded file is transferred once and

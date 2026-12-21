@@ -55,6 +55,8 @@ export interface EmotionUserData {
   rate: number;
   score: number;
   rawRate?: number;
+  /** The rate the ranking is ordered by, pulled toward the group average (engine output since Dec 2026). */
+  adjustedRate?: number;
 }
 
 export interface AnalyticsData {
