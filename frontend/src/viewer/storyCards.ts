@@ -188,16 +188,15 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
     });
   }
 
-  // Awards: a stage-setting card, the top-10 reaction rankings, then a few featured awards.
+  // Rankings: their own intro card, then the top 10 for each reaction.
   const rankings = RANKING_DEFS.filter((r) => r.inStory && (a[r.key] ?? []).length > 0);
-  const featured = featuredAwards(a.awards, meta.featuredAwards);
-  if (rankings.length || featured.length) {
+  if (rankings.length) {
     out.push({
-      key: 'awards-intro',
+      key: 'rankings-intro',
       label: 'And now',
-      big: 'Some awards',
+      big: 'The rankings',
       lines: [],
-      note: 'Every other award is waiting on the Explore tab.',
+      note: 'The top 10 for each kind of reaction. The full lists are on the Explore tab.',
     });
   }
   for (const r of rankings) {
@@ -206,6 +205,18 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
       label: r.title,
       lines: a[r.key].slice(0, 10).map((u, i) => `#${i + 1}  ${u.name}: ${fmtNum(u.totalReacts)} ${r.unit} (${per100(rankingRate(u))} per 100)`),
       note: r.note,
+    });
+  }
+
+  // Awards: their own intro card, then a few featured awards.
+  const featured = featuredAwards(a.awards, meta.featuredAwards);
+  if (featured.length) {
+    out.push({
+      key: 'awards-intro',
+      label: rankings.length ? 'Next up' : 'And now',
+      big: 'Some awards',
+      lines: [],
+      note: 'Every other award is waiting on the Explore tab.',
     });
   }
   for (const key of featured) {

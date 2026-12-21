@@ -64,14 +64,21 @@ describe('Wrapped story', () => {
     expect(chatters.lines[0]).toMatch(/^#1 .+: [\d,]+ \(\d+%\)$/);
   });
 
-  it('sets the stage, shows top-10 rankings with explanations, then only the featured awards', () => {
+  it('shows the rankings as their own section, then the featured awards as a separate one', () => {
     const b = bundleWith({ featuredAwards: ['most_messages_sent', 'most_reactions_received', 'nope'] });
     const cards = buildStoryCards(b);
-    const intro = cards.findIndex((c) => c.key === 'awards-intro');
-    const funniest = cards.findIndex((c) => c.key === 'rank-funniestUsers');
-    expect(intro).toBeGreaterThan(0);
-    expect(funniest).toBeGreaterThan(intro);
-    expect(cards[intro]).toMatchObject({ big: 'Some awards', lines: [], note: expect.stringMatching(/Every other award/) });
+    const at = (key: string) => cards.findIndex((c) => c.key === key);
+    const rankIntro = at('rankings-intro');
+    const funniest = at('rank-funniestUsers');
+    const awardIntro = at('awards-intro');
+    const firstAward = cards.findIndex((c) => c.key.startsWith('award-'));
+    const lastRank = cards.map((c) => c.key).findLastIndex((k) => k.startsWith('rank-'));
+    expect(rankIntro).toBeGreaterThan(0);
+    expect(funniest).toBeGreaterThan(rankIntro);
+    expect(awardIntro).toBeGreaterThan(lastRank);
+    expect(firstAward).toBe(awardIntro + 1);
+    expect(cards[rankIntro]).toMatchObject({ big: 'The rankings', lines: [] });
+    expect(cards[awardIntro]).toMatchObject({ label: 'Next up', big: 'Some awards', lines: [], note: expect.stringMatching(/Every other award/) });
     expect(cards[funniest].lines.length).toBeLessThanOrEqual(10);
     expect(cards[funniest].note).toMatch(/😂/);
     expect(cards[funniest].lines[0]).toMatch(/^#1  .+: [\d,]+ laughs \([\d.]+ per 100\)$/);
