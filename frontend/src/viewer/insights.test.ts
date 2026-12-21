@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SnapshotBundle } from '../core/snapshot/types';
-import { badgesFor, busiestMonth, monthlyMvps, conversationPairs, longestSilence, longestStreak, talksMostWith } from './insights';
+import { badgesFor, busiestMonth, monthlyMvps, conversationPairs, longestSilence, longestStreak, perDay, periodDays, talksMostWith } from './insights';
 
 const hw = (at: Record<number, number>) => {
   const a = new Array(168).fill(0);
@@ -65,3 +65,18 @@ describe('viewer insights', () => {
     expect(badgesFor(bundle, 'p1')[0]).toMatchObject({ rank: 1 });
   });
 });
+
+describe('per-day rates', () => {
+  it('counts the whole period, first to last day', () => {
+    expect(periodDays(['2026-01-01', '2026-01-05', '2026-12-31'])).toBe(365);
+    expect(periodDays([])).toBe(0);
+  });
+  it('picks a unit that reads naturally', () => {
+    expect(perDay(930, 365)).toBe('2.5 a day');
+    expect(perDay(36500, 365)).toBe('100 a day');
+    expect(perDay(52, 365)).toBe('1 a week');
+    expect(perDay(6, 365)).toBe('0.5 a month');
+    expect(perDay(0, 365)).toBe('');
+  });
+});
+

@@ -4,6 +4,24 @@ import type { SnapshotBundle } from '../core/snapshot/types';
 const DAY_MS = 86_400_000;
 const dayNum = (d: string) => Math.round(Date.parse(`${d}T00:00:00Z`) / DAY_MS);
 
+/** Calendar days from the chat's first to its last active day in the Wrapped, both included. */
+export function periodDays(days: string[]): number {
+  return days.length ? dayNum(days[days.length - 1]) - dayNum(days[0]) + 1 : 0;
+}
+
+/**
+ * A total as a rate over `days`: "12 a day", "3.5 a day", or for rarer things "4 a week" or "2 a month".
+ * One decimal below 10. Empty when there's nothing to say.
+ */
+export function perDay(total: number, days: number): string {
+  if (!total || days <= 0) return '';
+  const fmt = (v: number) => (v >= 10 ? Math.round(v).toLocaleString('en-US') : String(Math.round(v * 10) / 10));
+  const daily = total / days;
+  if (daily >= 0.95) return `${fmt(daily)} a day`;
+  if (daily * 7 >= 0.95) return `${fmt(daily * 7)} a week`;
+  return `${fmt(daily * 30.44)} a month`;
+}
+
 /** Longest run of consecutive calendar days with at least one message. */
 export function longestStreak(days: string[]): { length: number; from: string; to: string } | null {
   if (!days.length) return null;

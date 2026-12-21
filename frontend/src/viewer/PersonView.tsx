@@ -16,7 +16,7 @@ import {
 import type { PersonaPick, SnapshotBundle } from '../core/snapshot/types';
 import { awardAmount } from '../utils/awardText';
 import { fmtHour, fmtNum, GRADIENTS } from './format';
-import { badgesFor, ordinalBadge, talksMostWith } from './insights';
+import { badgesFor, ordinalBadge, perDay, periodDays, talksMostWith } from './insights';
 import { isImageDataUrl } from './personStats';
 import { snapshotYear } from './storyCards';
 import { ACCENT, Bars, EmojiChips, Section, Stat, SubTitle, Tiles } from './ui';
@@ -97,6 +97,11 @@ const PersonView: React.FC<{ bundle: SnapshotBundle; personId: string }> = ({ bu
     .filter((x): x is string => !!x);
   const rankings = [...badges.map(ordinalBadge), ...emotionRanks];
 
+  // Totals as everyday rates, over the whole period of the Wrapped.
+  const days = periodDays(bundle.cube.days);
+  const rate = (n: number) => perDay(n, days);
+  const hint = (...parts: string[]) => parts.filter(Boolean).join(' · ') || undefined;
+
   const hw = bundle.cube.hourWeekday[personId] ?? new Array(168).fill(0);
   const byHour = Array.from({ length: 24 }, (_, h) => DAY_LABELS.reduce((s, _d, d) => s + hw[d * 24 + h], 0));
   const byDay = Array.from({ length: 7 }, (_, d) => hw.slice(d * 24, d * 24 + 24).reduce((s, n) => s + n, 0));
@@ -129,9 +134,9 @@ const PersonView: React.FC<{ bundle: SnapshotBundle; personId: string }> = ({ bu
 
       <Section title="At a glance" icon={<InsightsIcon fontSize="small" />} accent={ACCENT.glance}>
         <Tiles min={200}>
-          <Stat label="Messages sent" value={fmtNum(person.messages)} icon={<ChatIcon fontSize="small" />} color="#4776e6" hint={`${share}% of the chat`} />
-          <Stat label="Reactions given" value={fmtNum(person.reactionsGiven)} icon={<ThumbIcon fontSize="small" />} color="#1d976c" />
-          <Stat label="Reactions received" value={fmtNum(person.reactionsReceived)} icon={<HeartIcon fontSize="small" />} color="#e0457b" hint="from other people" />
+          <Stat label="Messages sent" value={fmtNum(person.messages)} icon={<ChatIcon fontSize="small" />} color="#4776e6" hint={hint(rate(person.messages), `${share}% of the chat`)} />
+          <Stat label="Reactions given" value={fmtNum(person.reactionsGiven)} icon={<ThumbIcon fontSize="small" />} color="#1d976c" hint={hint(rate(person.reactionsGiven))} />
+          <Stat label="Reactions received" value={fmtNum(person.reactionsReceived)} icon={<HeartIcon fontSize="small" />} color="#e0457b" hint={hint(rate(person.reactionsReceived), 'from other people')} />
           <Stat label="Favourite day" value={stats?.mostPopularDay || '–'} icon={<CalendarIcon fontSize="small" />} color="#c98a00" hint="the day of the week they text most" />
           <Stat label="Peak hour" value={hasTimes ? fmtHour(peakHour) : '–'} icon={<TimeIcon fontSize="small" />} color="#7b4fe0" hint={bundle.meta.timeZone} />
           <Stat

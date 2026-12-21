@@ -218,7 +218,7 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
       big: fmtHour(peak),
       lines: [
         `${fmtNum(peakN)} messages were sent in that hour of the day.`,
-        ...(night > 0 ? [`${fmtNum(night)} were sent between midnight and 5 AM. Go to sleep.`] : []),
+        ...(night > 0 ? [`${fmtNum(night)} were sent between midnight and 5 AM.`] : []),
       ],
     });
   }
