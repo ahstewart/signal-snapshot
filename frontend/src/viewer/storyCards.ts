@@ -172,9 +172,9 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
     if (rows.length) {
       out.push({
         key: 'words',
-        label: 'Words that are so you',
+        label: "What's your word?",
         lines: rows.map((p) => `${p.name}: "${bundle.words![p.id][0].word}"`),
-        note: "Not the word each person uses most, but the one they use far more than everyone else in the chat. Their verbal fingerprint.",
+        note: "Not the word each person uses most, but the one they use far more than everyone else in the chat.",
       });
     }
   }

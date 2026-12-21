@@ -1,9 +1,9 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Engine } from './engine';
-import { computeAnalytics, RANKING_PRIOR_LAUGHED_MESSAGES, RANKING_PRIOR_MESSAGES, shrunkRate } from './metrics';
+import { computeAnalytics, RANKING_MIN_MESSAGES } from './metrics';
 import { loadSql } from './testing/signalDb';
 
-/** The reaction rankings pull small samples toward the group average. */
+/** Reaction rankings: raw rates, only for people with at least RANKING_MIN_MESSAGES messages. */
 let engine: Engine;
 const filters = { timeZone: 'UTC', conversationIds: ['group:g'] };
 
@@ -24,47 +24,45 @@ beforeAll(async () => {
     db.run('INSERT INTO reaction (message_id, reactor_id, emoji, reacted_at) VALUES (?, ?, ?, ?)', [messageId, who, emoji, t]);
   };
 
-  // Ann: 400 messages, 120 of them get one heart from Rex, and 100 get a laugh from Bob.
+  // Ann: 400 messages; 120 get a heart from Rex, 100 get a laugh from Bob.
   const ann = Array.from({ length: 400 }, () => msg('a'));
   ann.slice(0, 120).forEach((m) => react(m, 'r', '❤️'));
   ann.slice(0, 100).forEach((m) => react(m, 'b', '😂'));
-  // Bob: 200 messages, no hearts.
-  Array.from({ length: 200 }, () => msg('b'));
-  // Lou the lurker: 4 messages, 3 hearts (a 75% hit rate) and one message laughed at by three people.
-  const lou = Array.from({ length: 4 }, () => msg('l'));
-  lou.slice(0, 3).forEach((m) => react(m, 'r', '❤️'));
-  for (const who of ['a', 'b', 'r']) react(lou[3], who, '😂');
-  // Rex: 100 messages; he hearts his own message, which never counts.
+  // Bob: exactly the minimum; 20 hearts (a higher rate than Ann's) and one message that three people laughed at.
+  const bob = Array.from({ length: RANKING_MIN_MESSAGES }, () => msg('b'));
+  bob.slice(0, 20).forEach((m) => react(m, 'r', '❤️'));
+  for (const who of ['a', 'l', 'r']) react(bob[30], who, '😂');
+  // Lou the lurker: one message short of the minimum, every message hearted.
+  const lou = Array.from({ length: RANKING_MIN_MESSAGES - 1 }, () => msg('l'));
+  lou.forEach((m) => react(m, 'r', '❤️'));
+  // Rex: 100 messages; hearts his own message (never counts) and hands out eggplants to Ann.
   const rex = Array.from({ length: 100 }, () => msg('r'));
   react(rex[0], 'r', '❤️');
+  ann.slice(200, 210).forEach((m) => react(m, 'r', '🍆'));
 });
 
 describe('reaction rankings', () => {
   const data = () => computeAnalytics(engine.db, filters);
 
-  it('pulls a lucky lurker toward the group average', () => {
+  it('ranks by reactions per message sent, leaving out people under the minimum', () => {
     const loved = data().mostLovedUsers;
-    expect(loved.map((u) => u.name)).toEqual(['Ann', 'Lou']);
-    const mean = 123 / 704;
-    expect(loved[0].adjustedRate).toBeCloseTo(shrunkRate(120, 400, mean, RANKING_PRIOR_MESSAGES));
-    expect(loved[1].adjustedRate).toBeCloseTo(shrunkRate(3, 4, mean, RANKING_PRIOR_MESSAGES));
-    expect(loved[1].rate).toBe(0.75); // the raw rate is still higher than Ann's
-    expect(loved[0].score).toBe(loved[0].adjustedRate);
+    expect(loved.map((u) => [u.name, u.totalReacts, u.rankRate])).toEqual([
+      ['Bob', 20, 0.4],
+      ['Ann', 120, 0.3],
+    ]);
+    expect(loved[0].score).toBe(0.4);
   });
 
-  it('ranks Funniest by laughs per laughed-at message, pulled the same way', () => {
+  it('ranks Funniest by laughs per laughed-at message', () => {
     const funny = data().funniestUsers;
-    // Lou's one message got 3 laughs, Ann's 100 laughed-at messages got 1 each; the group average is 103 / 101.
-    const mean = 103 / 101;
-    const lou = funny.find((u) => u.name === 'Lou')!;
-    const ann = funny.find((u) => u.name === 'Ann')!;
-    expect(lou.adjustedRate).toBeCloseTo(shrunkRate(3, 1, mean, RANKING_PRIOR_LAUGHED_MESSAGES));
-    expect(ann.adjustedRate).toBeCloseTo(shrunkRate(100, 100, mean, RANKING_PRIOR_LAUGHED_MESSAGES));
-    expect(funny[0].name).toBe('Lou'); // three people laughing at one message still beats one laugh every time
-    expect(ann.rawRate).toBe(0.25);
+    expect(funny.map((u) => [u.name, u.totalReacts, u.rankRate])).toEqual([
+      ['Bob', 3, 3],
+      ['Ann', 100, 1],
+    ]);
+    expect(funny[1].rawRate).toBe(0.25);
   });
 
-  it('counts eggplants given to other people only', () => {
-    expect(data().mostRandyUsers).toEqual([]);
+  it('ranks Most randy by eggplants given to others per message sent', () => {
+    expect(data().mostRandyUsers.map((u) => [u.name, u.rankRate])).toEqual([['Rex', 0.1]]);
   });
 });

@@ -16,55 +16,56 @@ export interface RankingDef {
   inStory: boolean;
 }
 
-const FORMULA = ' Ranked by a formula that measures how many they got per 100 messages (the number in brackets).';
+const MIN = ' Only people who sent at least 50 messages are ranked.';
+const PER_100 = ' Ranked by how many they got per 100 messages they sent (in brackets).' + MIN;
 
 export const RANKING_DEFS: RankingDef[] = [
   {
     key: 'funniestUsers',
     title: '😂 Funniest',
     unit: 'laughs',
-    note: '😂 and 🤣 reactions from other people.' + FORMULA,
+    note: '😂 and 🤣 reactions from other people. Ranked by laughs per 100 of their messages that got at least one laugh (in brackets), so it rewards jokes that make several people laugh.' + MIN,
     inStory: true,
   },
   {
     key: 'mostLovedUsers',
     title: '❤️ Most loved',
     unit: 'hearts',
-    note: '❤️, 😍 and 🥰 reactions from other people.' + FORMULA,
+    note: '❤️, 😍 and 🥰 reactions from other people.' + PER_100,
     inStory: true,
   },
   {
     key: 'mostShockingUsers',
     title: '😮 Most shocking',
     unit: 'gasps',
-    note: '😮, 🤯 and 😱 reactions from other people.' + FORMULA,
+    note: '😮, 🤯 and 😱 reactions from other people.' + PER_100,
     inStory: true,
   },
   {
     key: 'mostDislikedUsers',
     title: '👎 Most disliked',
     unit: 'thumbs down',
-    note: '👎 reactions from other people.' + FORMULA + ' Sorry.',
+    note: '👎 reactions from other people.' + PER_100 + ' Sorry.',
     inStory: true,
   },
   {
     key: 'mostThirstyUsers',
     title: '😩 Most thirsty',
     unit: 'eggplants',
-    note: '🍆 reactions from other people.' + FORMULA,
+    note: '🍆 reactions from other people.' + PER_100,
     inStory: false,
   },
   {
     key: 'mostRandyUsers',
     title: '🍆 Most randy',
     unit: 'eggplants given',
-    note: '🍆 reactions they handed out. Ranked by a formula that measures how many they gave per 100 of their own messages (the number in brackets).',
+    note: '🍆 reactions they handed out to other people. Ranked by how many they gave per 100 messages they sent (in brackets).' + MIN,
     inStory: false,
   },
 ];
 
 /** The rate a ranking is ordered by (older bundles: the raw rate). */
-export const rankingRate = (u: { adjustedRate?: number; rawRate?: number; rate: number }) => u.adjustedRate ?? u.rawRate ?? u.rate;
+export const rankingRate = (u: { rankRate?: number; adjustedRate?: number; rawRate?: number; rate: number }) => u.rankRate ?? u.adjustedRate ?? u.rawRate ?? u.rate;
 
 /** Reactions per message as "per 100 messages", one decimal below 10. */
 export const per100 = (rate: number) => {

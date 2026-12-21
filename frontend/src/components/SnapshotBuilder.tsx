@@ -557,7 +557,7 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
                     {r.words.map((w) => (
                       <Chip
                         key={w.word}
-                        label={`${w.word} ×${w.count}`}
+                        label={`${w.word} (${w.count})`}
                         onDelete={() => set('excludedWords', [...excludedWords, w.word])}
                         size="small"
                       />

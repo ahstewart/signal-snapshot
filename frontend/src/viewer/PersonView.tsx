@@ -229,7 +229,7 @@ const PersonView: React.FC<{ bundle: SnapshotBundle; personId: string }> = ({ bu
             {words.map((w, i) => (
               <Chip
                 key={w.word}
-                label={`${w.word}  ×${fmtNum(w.count)}`}
+                label={`${w.word} (${fmtNum(w.count)})`}
                 sx={{ fontWeight: 700, fontSize: i === 0 ? '1.1rem' : '0.95rem', height: i === 0 ? 40 : undefined, bgcolor: i === 0 ? '#c9f2dd' : '#e9f7ef' }}
               />
             ))}

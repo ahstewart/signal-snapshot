@@ -37,9 +37,9 @@ test('previews a Wrapped, publishes it as an encrypted link and opens it', async
   // Signature words are opt-in and reviewable; removing one takes it out of the snapshot.
   await page.getByLabel(/Include the words each person uses/).check();
   await page.getByRole('button', { name: 'Review words' }).click();
-  const chips = page.locator('.MuiChip-deletable', { hasText: ' ×' });
+  const chips = page.locator('.MuiChip-deletable', { hasText: /\(\d+\)$/ });
   await expect(chips.first()).toBeVisible({ timeout: 15_000 });
-  const removed = (await chips.first().innerText()).split(' ×')[0];
+  const removed = (await chips.first().innerText()).replace(/ \(\d+\)$/, '');
   await chips.first().locator('.MuiChip-deleteIcon').click();
   await expect(page.getByText(`Removed: ${removed}`)).toBeVisible();
 
@@ -87,7 +87,7 @@ test('previews a Wrapped, publishes it as an encrypted link and opens it', async
   await expect(page.getByText('Spirit unit, animal and wisdom')).toBeVisible();
   await expect(page.getByTestId('person-view').getByText(/The Yapper/)).toBeVisible();
   await expect(page.getByText(/\(of \d+\)/).first()).toBeVisible(); // ranking badges
-  await expect(page.getByTestId('person-view').getByText(new RegExp(`^${removed} ×`))).toHaveCount(0);
+  await expect(page.getByTestId('person-view').getByText(new RegExp(`^${removed} \\(`))).toHaveCount(0);
   await page.getByLabel('Close preview').click();
 
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Create encrypted link' }).click()]);

@@ -164,43 +164,34 @@ const EMOTIONS = {
   eggplant: ['🍆'],
 };
 
-/**
- * How many messages' worth of "group average" every person starts with in the reaction rankings.
- * Small samples get pulled toward the group's rate (a 3-for-5 lurker doesn't beat a regular), while
- * people with lots of messages keep close to their own rate.
- */
-export const RANKING_PRIOR_MESSAGES = 50;
-/** The same for Funniest, whose rate is laughs per message that got a laugh (it varies less). */
-export const RANKING_PRIOR_LAUGHED_MESSAGES = 25;
-
-/** A rate pulled toward the group mean: (count + k * mean) / (n + k). */
-export const shrunkRate = (count: number, n: number, mean: number, k: number) => (count + k * mean) / (n + k);
+/** Only people who sent at least this many messages in the period appear in the reaction rankings. */
+export const RANKING_MIN_MESSAGES = 50;
 
 function emotionRankings(reactions: ReactionRow[], messagesByAuthor: Map<string, number>, names: Record<string, string>) {
   const name = (id: string) => names[id] ?? 'Unknown';
   const keysOf = (emojis: string[]) => new Set(emojis.map(emojiKey));
-  let allMessages = 0;
-  for (const n of messagesByAuthor.values()) allMessages += n;
-  const ranked = (rows: EmotionUserData[]) => rows.sort((a, b) => b.score - a.score || b.totalReacts - a.totalReacts);
+  const sent = (id: string) => messagesByAuthor.get(id) ?? 0;
+  const eligible = (id: string) => sent(id) >= RANKING_MIN_MESSAGES;
+  const ranked = (rows: EmotionUserData[]) => rows.sort((x, y) => y.score - x.score || y.totalReacts - x.totalReacts);
+  const perMessage = (counts: Map<string, number>) =>
+    ranked(
+      [...counts.entries()]
+        .filter(([id]) => eligible(id))
+        .map(([id, totalReacts]) => {
+          const rate = totalReacts / sent(id);
+          return { name: name(id), totalReacts, rate, score: rate, rankRate: rate };
+        }),
+    );
 
-  /** Reactions from other people per message sent, pulled toward the group's rate. */
+  /** Reactions from other people per message sent. */
   const received = (emojis: string[]): EmotionUserData[] => {
     const keys = keysOf(emojis);
     const counts = new Map<string, number>();
     for (const r of reactions) if (r.author !== r.reactor && keys.has(emojiKey(r.emoji))) counts.set(r.author, (counts.get(r.author) ?? 0) + 1);
-    let all = 0;
-    for (const c of counts.values()) all += c;
-    const mean = allMessages ? all / allMessages : 0;
-    return ranked(
-      [...counts.entries()].map(([id, totalReacts]) => {
-        const n = messagesByAuthor.get(id) ?? 0;
-        const adjustedRate = shrunkRate(totalReacts, n, mean, RANKING_PRIOR_MESSAGES);
-        return { name: name(id), totalReacts, rate: n ? totalReacts / n : 0, score: adjustedRate, adjustedRate };
-      }),
-    );
+    return perMessage(counts);
   };
 
-  /** Laughs per message that got at least one laugh, pulled toward the group's rate. */
+  /** Laughs per message that got at least one laugh. */
   const funny = (emojis: string[]): EmotionUserData[] => {
     const keys = keysOf(emojis);
     const counts = new Map<string, { reacts: number; msgs: Set<string> }>();
@@ -211,44 +202,22 @@ function emotionRankings(reactions: ReactionRow[], messagesByAuthor: Map<string,
       e.reacts++;
       e.msgs.add(r.messageId);
     }
-    let laughs = 0;
-    let laughed = 0;
-    for (const e of counts.values()) {
-      laughs += e.reacts;
-      laughed += e.msgs.size;
-    }
-    const mean = laughed ? laughs / laughed : 0;
     return ranked(
-      [...counts.entries()].map(([id, { reacts, msgs }]) => {
-        const total = messagesByAuthor.get(id) ?? 0;
-        const adjustedRate = shrunkRate(reacts, msgs.size, mean, RANKING_PRIOR_LAUGHED_MESSAGES);
-        return {
-          name: name(id),
-          totalReacts: reacts,
-          rate: reacts / (msgs.size || 1),
-          score: adjustedRate,
-          adjustedRate,
-          rawRate: total > 0 ? reacts / total : 0,
-        };
-      }),
+      [...counts.entries()]
+        .filter(([id]) => eligible(id))
+        .map(([id, { reacts, msgs }]) => {
+          const rate = reacts / msgs.size;
+          return { name: name(id), totalReacts: reacts, rate, score: rate, rankRate: rate, rawRate: reacts / sent(id) };
+        }),
     );
   };
 
-  /** Reactions given to other people per own message sent, pulled toward the group's rate. */
+  /** Reactions given to other people per own message sent. */
   const given = (emojis: string[]): EmotionUserData[] => {
     const keys = keysOf(emojis);
     const counts = new Map<string, number>();
     for (const r of reactions) if (r.author !== r.reactor && keys.has(emojiKey(r.emoji))) counts.set(r.reactor, (counts.get(r.reactor) ?? 0) + 1);
-    let all = 0;
-    for (const c of counts.values()) all += c;
-    const mean = allMessages ? all / allMessages : 0;
-    return ranked(
-      [...counts.entries()].map(([id, totalReacts]) => {
-        const n = messagesByAuthor.get(id) ?? 0;
-        const adjustedRate = shrunkRate(totalReacts, n, mean, RANKING_PRIOR_MESSAGES);
-        return { name: name(id), totalReacts, rate: n ? totalReacts / n : 0, score: adjustedRate, adjustedRate };
-      }),
-    );
+    return perMessage(counts);
   };
 
   return {
