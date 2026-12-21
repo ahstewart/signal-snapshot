@@ -133,6 +133,7 @@ user confirm merges.
 |---|---|
 | `person.id` | `contact.aci` → UUID (self: inferred) |
 | `person.display_name` | `profileGivenName + profileFamilyName`, fallback system name, overridable in UI |
+| self's `display_name` | `account.givenName + account.familyName`; "Export owner" only if the export has neither. Never "You" |
 | `conversation` | `chat` → `recipient` (`group` or `contact`); identity by overlap (see IDs above) |
 | `message.id` | hash(conversation, author ACI, `dateSent`) |
 | `message.edited` | `revisions.length > 0` |

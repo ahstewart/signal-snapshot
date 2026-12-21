@@ -5,6 +5,7 @@
  * non-key columns), edited_messages. Never touches key material (identityKeys, sessions, preKeys,
  * senderKeys, items, ...) and never reads phone numbers (e164).
  */
+import { OWNER_FALLBACK_NAME, PLACEHOLDER_SQL, UNKNOWN_NAME } from './names';
 import type { Database, SqlJsStatic } from 'sql.js';
 import { messageId } from '../schema';
 import { all, columnsOf, tableExists, transaction } from '../sql';
@@ -227,7 +228,8 @@ function run(
   const insPerson = target.prepare(
     `INSERT INTO person (id, display_name, is_self) VALUES (?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
-       display_name = CASE WHEN person.display_name = 'Unknown' THEN excluded.display_name ELSE person.display_name END,
+       display_name = CASE WHEN person.display_name IN ${PLACEHOLDER_SQL} AND excluded.display_name NOT IN ${PLACEHOLDER_SQL}
+                           THEN excluded.display_name ELSE person.display_name END,
        is_self = MAX(person.is_self, excluded.is_self)`,
   );
   const insConvo = target.prepare(
@@ -262,7 +264,7 @@ function run(
     if (seenPeople.has(id)) return;
     seenPeople.add(id);
     const isSelf = id === selfId;
-    const name = nameByAci.get(id) ?? (isSelf ? 'You' : 'Unknown');
+    const name = nameByAci.get(id) ?? (isSelf ? OWNER_FALLBACK_NAME : UNKNOWN_NAME);
     insPerson.run([id, name, isSelf ? 1 : 0]);
   };
   const usedConvos = new Set<string>();

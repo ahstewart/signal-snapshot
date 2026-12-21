@@ -13,6 +13,7 @@
  *  - Groups have no exported id, so they get a source-local id `group:x<source>:<chatId>`; the engine
  *    then matches them against conversations from other sources (see Engine.findMergeCandidates).
  */
+import { OWNER_FALLBACK_NAME, PLACEHOLDER_SQL, UNKNOWN_NAME } from './names';
 import type { Database } from 'sql.js';
 import { messageId } from '../schema';
 import { all } from '../sql';
@@ -117,12 +118,14 @@ export async function importSignalJsonExport(
   const selfRecipientIds: string[] = [];
   let selfId: string | null = null;
   let selfResolved = false;
+  /** The exporting account's own profile name, from the `account` frame. */
+  let selfName: string | undefined;
   let sawHeader = false;
 
   const insPerson = target.prepare(
     `INSERT INTO person (id, display_name, is_self) VALUES (?, ?, ?)
      ON CONFLICT(id) DO UPDATE SET
-       display_name = CASE WHEN person.display_name IN ('Unknown', 'You') AND excluded.display_name NOT IN ('Unknown', 'You')
+       display_name = CASE WHEN person.display_name IN ${PLACEHOLDER_SQL} AND excluded.display_name NOT IN ${PLACEHOLDER_SQL}
                            THEN excluded.display_name ELSE person.display_name END,
        is_self = MAX(person.is_self, excluded.is_self)`,
   );
@@ -164,7 +167,7 @@ export async function importSignalJsonExport(
     if (seenPeople.has(id)) return;
     seenPeople.add(id);
     const isSelf = id === selfId;
-    insPerson.run([id, name || nameByPerson.get(id) || (isSelf ? 'You' : 'Unknown'), isSelf ? 1 : 0]);
+    insPerson.run([id, name || nameByPerson.get(id) || (isSelf ? selfName || OWNER_FALLBACK_NAME : UNKNOWN_NAME), isSelf ? 1 : 0]);
   };
 
   const resolveSelf = () => {
@@ -403,7 +406,8 @@ export async function importSignalJsonExport(
             sawHeader = true;
             continue;
           }
-          if (frame.recipient) handleRecipient(frame.recipient);
+          if (frame.account) selfName = joinName(frame.account.givenName, frame.account.familyName) || undefined;
+          else if (frame.recipient) handleRecipient(frame.recipient);
           else if (frame.chat) chats.set(String(frame.chat.id), String(frame.chat.recipientId));
           else if (frame.chatItem) handleChatItem(frame.chatItem);
         }

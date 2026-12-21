@@ -68,6 +68,7 @@ describe('Wrapped story', () => {
     const funniest = cards.findIndex((c) => c.key === 'rank-funniestUsers');
     expect(intro).toBeGreaterThan(0);
     expect(funniest).toBeGreaterThan(intro);
+    expect(cards[intro]).toMatchObject({ big: 'Some awards', lines: [], note: expect.stringMatching(/Every other award/) });
     expect(cards[funniest].lines.length).toBeLessThanOrEqual(10);
     expect(cards[funniest].note).toMatch(/😂/);
     expect(cards[funniest].lines[0]).toMatch(/^#1  .+: [\d,]+ laughs \([\d.]+ per 100\)$/);

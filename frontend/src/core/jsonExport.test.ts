@@ -71,7 +71,9 @@ describe('JSON export importer', () => {
 
     const people = all<{ id: string; display_name: string; is_self: number }>(engine.db, 'SELECT * FROM person ORDER BY display_name');
     // Profile names win over the exporter's address-book name; phone numbers are never stored.
-    expect(people.map((p) => p.display_name)).toEqual(['Ann Lee', 'Bob', 'Cat', 'You']);
+    // The exporter is called by their own profile name (account frame), never "You".
+    expect(people.map((p) => p.display_name)).toEqual(['Ann Lee', 'Bob', 'Cat', 'Robin Park']);
+    expect(people.find((p) => p.is_self)?.display_name).toBe('Robin Park');
     expect(JSON.stringify(all(engine.db, 'SELECT * FROM person'))).not.toContain('1555');
 
     const kinds = all<{ kind: string; n: number }>(engine.db, 'SELECT kind, COUNT(*) AS n FROM message GROUP BY kind ORDER BY kind');
@@ -87,8 +89,8 @@ describe('JSON export importer', () => {
     expect(a.awards.most_voice_notes).toMatchObject({ winner: 'Bob', count: 0.1 } );
     expect(a.awards.most_gifs).toMatchObject({ winner: 'Cat', count: 1 });
     expect(a.awards.most_edits).toMatchObject({ winner: 'Cat', count: 1 });
-    expect(a.awards.most_mentioned).toMatchObject({ winner: 'You', count: 1 });
-    expect(a.awards.most_quoted).toMatchObject({ winner: 'You', count: 1 });
+    expect(a.awards.most_mentioned).toMatchObject({ winner: 'Robin Park', count: 1 });
+    expect(a.awards.most_quoted).toMatchObject({ winner: 'Robin Park', count: 1 });
     expect(a.reactions.total_reactions).toBe(1);
 
     const direct = engine.directChatStats(`direct:${ACI.ann}`, UTC);
@@ -168,6 +170,23 @@ describe('multi-source merge', () => {
     b.message(g, other, day(2026, 8, 1), { body: 'x' });
     const res = await engine.importSignalJsonExport(b.lines(), 'other');
     expect(engine.reconcile(res.sourceId)).toEqual({ autoMerged: [], suggestions: [] });
+  });
+
+  it('names the exporter "Export owner" only when the export has no name, and a later source fixes it', async () => {
+    const engine = new Engine(SQL);
+    const nameless = new JsonExportBuilder(ACI.me, null);
+    const ann = nameless.contact(ACI.ann, 'Ann');
+    const g = nameless.group('G', [nameless.self, ann]);
+    nameless.message(g, nameless.self, day(2026, 9, 1), { body: 'hi' });
+    await engine.importSignalJsonExport(nameless.lines(), 'nameless');
+    const selfName = () => all<{ n: string }>(engine.db, 'SELECT display_name AS n FROM person WHERE is_self = 1')[0].n;
+    expect(selfName()).toBe('Export owner');
+
+    const named = new JsonExportBuilder(ACI.me, { given: 'Robin' });
+    const ann2 = named.contact(ACI.ann, 'Ann');
+    named.message(named.group('G', [named.self, ann2]), named.self, day(2026, 10, 1), { body: 'hi again' });
+    await engine.importSignalJsonExport(named.lines(), 'named');
+    expect(selfName()).toBe('Robin');
   });
 
   it('keeps self consistent across sources and merges direct chats by ACI', async () => {

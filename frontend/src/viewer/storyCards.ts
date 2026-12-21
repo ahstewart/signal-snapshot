@@ -189,11 +189,8 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
     out.push({
       key: 'awards-intro',
       label: 'And now',
-      big: 'The Awards',
-      lines: [
-        ...(rankings.length ? ['First, the rankings: who made the group laugh, swoon and gasp.'] : []),
-        ...(featured.length ? [`Then ${featured.length === 1 ? 'one award' : `${featured.length} awards`} for the year's standout performances.`] : []),
-      ],
+      big: 'Some awards',
+      lines: [],
       note: 'Every other award is waiting on the Explore tab.',
     });
   }

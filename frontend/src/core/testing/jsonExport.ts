@@ -12,12 +12,15 @@ export interface ExportPerson {
 }
 
 export class JsonExportBuilder {
-  private frames: Frame[] = [{ version: '1', backupTimeMs: String(Date.UTC(2026, 11, 20)) }, { account: { givenName: 'Me' } }];
+  private frames: Frame[];
   private items: Frame[] = [];
   private nextId = 1;
   readonly self: ExportPerson;
 
-  constructor(selfAci: string) {
+  /** `owner`: the account's own profile name (`account` frame); null = an export without one. */
+  constructor(selfAci: string, owner: { given: string; family?: string } | null = { given: 'Robin', family: 'Park' }) {
+    const account = owner ? { givenName: owner.given, ...(owner.family ? { familyName: owner.family } : {}) } : {};
+    this.frames = [{ version: '1', backupTimeMs: String(Date.UTC(2026, 11, 20)) }, { account }];
     const id = String(this.nextId++);
     this.frames.push({ recipient: { id, self: {} } });
     this.self = { recipientId: id, aci: selfAci };

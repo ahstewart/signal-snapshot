@@ -196,6 +196,8 @@ That's intentional for the 2025 static snapshot; new Wrapped use `/w/...`.
 - Keep processing client-side. Prefer bound parameters (`db.prepare(...).bind`) over string interpolation
   in any new SQL.
 - New analytics should take `{conversationIds, dateRange, timezone}` and respect all three.
+- Call everyone by name, including the person who made the export: never "You"/"me". Anyone in the
+  group may be reading a Wrapped. Fallback names live in `core/importers/names.ts`.
 - Use the user's IANA timezone (`Intl.DateTimeFormat().resolvedOptions().timeZone`) for hour and day
   bucketing. Don't hardcode offsets.
 - Windows dev machine. The Bash tool is Git Bash; PowerShell is also available.
