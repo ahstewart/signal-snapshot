@@ -54,6 +54,8 @@ interface BuilderSettings {
   excludedPopularMessages: string[];
   includeSignatureWords?: boolean;
   excludedWords?: string[];
+  /** Real person ids left out completely, as if they had never been in the chat. */
+  excludedPeople?: string[];
   /** Award key -> renamed title/description for this Wrapped. */
   awardOverrides?: Record<string, { title?: string; description?: string }>;
   /** Awards with their own story card (max 5). Unset: the default pick. */
@@ -129,6 +131,10 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
   const [error, setError] = useState<string | null>(null);
   const [link, setLink] = useState<{ url: string; file: string } | null>(null);
 
+  const excludedKey = [...(settings.excludedPeople ?? [])].sort().join(',');
+  const excludedPeople = useMemo(() => (excludedKey ? excludedKey.split(',') : []), [excludedKey]);
+  const toggleExcluded = (id: string, exclude: boolean) =>
+    set('excludedPeople', exclude ? [...excludedPeople, id] : excludedPeople.filter((x) => x !== id));
   const scope: Filters = useMemo(() => ({ ...filters, conversationIds }), [filters, conversationIds]);
   const defaultTitle = useMemo(() => {
     const names = conversations.filter((c) => conversationIds.includes(c.id)).map((c) => c.name);
@@ -158,7 +164,7 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
     let cancelled = false;
     (async () => {
       const client = await getAnalyticsClient();
-      const [u, a] = await Promise.all([client.users(scope), client.analytics(scope, customAwards)]);
+      const [u, a] = await Promise.all([client.users(scope), client.analytics(scope, customAwards, excludedPeople)]);
       if (cancelled) return;
       setPeople(u);
       setAwards(a.awards);
@@ -166,7 +172,7 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
     return () => {
       cancelled = true;
     };
-  }, [scope, customAwards, conversationIds.length]);
+  }, [scope, customAwards, conversationIds.length, excludedPeople]);
 
   const featured = (settings.featuredAwards ?? defaultFeaturedAwards(awards)).filter((k) => awards[k] && !settings.disabledAwards.includes(k));
 
@@ -182,6 +188,7 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
     excludedPopularMessages: settings.excludedPopularMessages,
     includeSignatureWords: settings.includeSignatureWords,
     excludedWords: settings.excludedWords,
+    excludedPeople,
     awardOverrides: settings.awardOverrides,
     featuredAwards: featured,
   });
@@ -312,36 +319,56 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
               Rename anyone (profile names are used by default) and add a blurb. To draft blurbs with an AI tool of your choice, download a
               person's messages as a text file, a deliberate step outside this app's no-upload guarantee. Then paste the result back here.
+              Untick someone to leave them out completely: the Wrapped is then made as if they had never been in the chat.
             </Typography>
             <Stack spacing={2} divider={<Divider flexItem />}>
-              {people.map((u) => (
-                <Grid container spacing={2} key={u.id} alignItems="flex-start">
-                  <Grid item xs={12} md={3}>
-                    <TextField
-                      fullWidth
-                      size="small"
-                      label={u.name}
-                      placeholder={u.name}
-                      value={settings.nameOverrides[u.id] ?? ''}
-                      onChange={(e) => set('nameOverrides', { ...settings.nameOverrides, [u.id]: e.target.value })}
-                    />
-                    <Button size="small" sx={{ mt: 0.5, textTransform: 'none' }} onClick={() => promptPack(u)}>
-                      Download their messages (.txt)
-                    </Button>
+              {people.map((u) => {
+                const out = excludedPeople.includes(u.id);
+                return (
+                  <Grid container spacing={2} key={u.id} alignItems="flex-start" data-testid="person-row">
+                    <Grid item xs={12} md={3}>
+                      <FormControlLabel
+                        sx={{ mb: 0.5 }}
+                        control={<Checkbox size="small" checked={!out} onChange={(e) => toggleExcluded(u.id, !e.target.checked)} />}
+                        label={<Typography sx={{ fontWeight: 700, textDecoration: out ? 'line-through' : 'none' }}>{u.name}</Typography>}
+                      />
+                      {out ? (
+                        <Typography variant="body2" color="text.secondary">
+                          Left out: none of their messages or reactions count. Their name can still appear inside other people's quoted
+                          messages or signature words, so check those.
+                        </Typography>
+                      ) : (
+                        <>
+                          <TextField
+                            fullWidth
+                            size="small"
+                            label={u.name}
+                            placeholder={u.name}
+                            value={settings.nameOverrides[u.id] ?? ''}
+                            onChange={(e) => set('nameOverrides', { ...settings.nameOverrides, [u.id]: e.target.value })}
+                          />
+                          <Button size="small" sx={{ mt: 0.5, textTransform: 'none' }} onClick={() => promptPack(u)}>
+                            Download their messages (.txt)
+                          </Button>
+                        </>
+                      )}
+                    </Grid>
+                    {!out && (
+                      <Grid item xs={12} md={9}>
+                        <TextField
+                          fullWidth
+                          multiline
+                          minRows={2}
+                          size="small"
+                          label="Blurb (optional)"
+                          value={settings.blurbs[u.id] ?? ''}
+                          onChange={(e) => set('blurbs', { ...settings.blurbs, [u.id]: e.target.value })}
+                        />
+                      </Grid>
+                    )}
                   </Grid>
-                  <Grid item xs={12} md={9}>
-                    <TextField
-                      fullWidth
-                      multiline
-                      minRows={2}
-                      size="small"
-                      label="Blurb (optional)"
-                      value={settings.blurbs[u.id] ?? ''}
-                      onChange={(e) => set('blurbs', { ...settings.blurbs, [u.id]: e.target.value })}
-                    />
-                  </Grid>
-                </Grid>
-              ))}
+                );
+              })}
             </Stack>
           </Paper>
 

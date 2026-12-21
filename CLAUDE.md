@@ -112,6 +112,9 @@ or link to it (whoever owns it now controls those links).
     `c1`), no ACIs/group ids/phone numbers, only the chosen chats and period. Quotes and signature words (`core/words.ts`) are opt-in and reviewed in the builder.
     Award titles/descriptions can be renamed per Wrapped (`awardOverrides`); the engine defaults in
     `AWARD_DEFS` stay unchanged.
+    `excludedPeople` leaves people out as if they had never been in the chat (`core/snapshot/exclude.ts`:
+    deletes their messages, reactions, mentions, events and quotes inside a savepoint that is always rolled
+    back). The builder's award preview uses the same path (`engine.analytics(..., { excludedPeople })`).
     Every included award shows on the Explore and People tabs; only up to 5 starred ones
     (`meta.featuredAwards`, defaults in `core/snapshot/featured.ts`) get their own story card.
     Tests in `snapshot.test.ts` check nothing else leaks; keep them passing when adding fields.

@@ -8,6 +8,7 @@ import { computeAnalytics, computeIndividualStats, messageScope } from '../metri
 import { all, placeholders } from '../sql';
 import { signatureWords, tokenize } from '../words';
 import type { CustomAwardDef, Filters, IndividualStatsData } from '../types';
+import { withoutPeople } from './exclude';
 import { featuredAwards } from './featured';
 import { SNAPSHOT_SCHEMA_VERSION, type SnapshotBundle, type SnapshotCube, type SnapshotPerson } from './types';
 
@@ -24,6 +25,8 @@ export interface SnapshotOptions {
   awardOverrides?: Record<string, { title?: string; description?: string }>;
   /** Real person id (ACI) -> name to show in the snapshot. */
   nameOverrides?: Record<string, string>;
+  /** Real person ids to leave out completely, as if they had never been in the chat. */
+  excludedPeople?: string[];
   /** Include each person's most-reacted-to message as a quote. Off by default. */
   includePopularMessages?: boolean;
   /** Real person ids whose popular message must be left out even when quotes are included. */
@@ -52,7 +55,7 @@ export function buildSnapshot(db: Database, opts: SnapshotOptions): BuiltSnapsho
     for (const [id, name] of Object.entries(opts.nameOverrides ?? {})) {
       if (name.trim()) db.run('UPDATE person SET display_name = ? WHERE id = ?', [name.trim(), id]);
     }
-    return build(db, opts);
+    return withoutPeople(db, opts.excludedPeople, () => build(db, opts));
   } finally {
     db.run('ROLLBACK TO snapshot_names');
     db.run('RELEASE snapshot_names');

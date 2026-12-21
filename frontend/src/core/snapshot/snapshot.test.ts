@@ -97,6 +97,40 @@ describe('buildSnapshot', () => {
     expect(bundle.analytics.awards.quiet_guy).toBeUndefined();
   });
 
+  it('leaves an excluded person out completely, then restores the data', () => {
+    const opts = { filters, title: 'Wrapped 2026', includePopularMessages: true, blurbs: { [ACI.ann]: 'Ann blurb' }, excludedPeople: [ACI.ann] };
+    const { bundle, realIdByPersonId } = buildSnapshot(engine.db, opts);
+    // Bob's only 2026 activity was reacting to Ann, so he has nothing left in the period either.
+    expect(bundle.people.map((p) => p.name)).toEqual(['Me']);
+    expect(Object.values(realIdByPersonId)).not.toContain(ACI.ann);
+    expect(bundle.analytics.kpis.total_messages).toBe(1);
+    expect(bundle.analytics.reactions.total_reactions).toBe(0); // the only remaining message's reaction came from Ann
+    expect(bundle.meta.conversations[0].memberCount).toBe(2);
+    const json = JSON.stringify(bundle);
+    for (const leak of ['Ann', 'secret plans', 'second']) expect(json).not.toContain(leak);
+
+    // Nothing was actually deleted.
+    expect(buildSnapshot(engine.db, { filters, title: 'x' }).bundle.analytics.kpis.total_messages).toBe(3);
+    expect(engine.analytics(filters).awards.most_messages_sent?.winner).toBe('Ann');
+  });
+
+  it("drops quotes of an excluded person's messages, and the analytics preview honours exclusions", () => {
+    const quoting = `${GROUP}|${ACI.bob}|${day(2026, 6, 1)}`;
+    engine.db.run(
+      `INSERT INTO message (id, conversation_id, author_id, sent_at, kind, body, body_length, quote_author_id, quote_sent_at, sources) VALUES (?, ?, ?, ?, 'text', 'replying', 8, ?, ?, 1)`,
+      [quoting, GROUP, ACI.bob, day(2026, 6, 1), ACI.ann, day(2026, 3, 1, 9)],
+    );
+    try {
+      expect(engine.analytics(filters).awards.most_quoted?.winner).toBe('Ann');
+      const without = engine.analytics(filters, { excludedPeople: [ACI.ann] });
+      expect(without.awards.most_quoted?.winner ?? null).toBeNull();
+      expect(JSON.stringify(without)).not.toContain('Ann');
+      expect(engine.analytics(filters).awards.most_quoted?.winner).toBe('Ann');
+    } finally {
+      engine.db.run('DELETE FROM message WHERE id = ?', [quoting]);
+    }
+  });
+
   it('requires at least one conversation', () => {
     expect(() => buildSnapshot(engine.db, { filters: { timeZone: 'UTC' }, title: 't' })).toThrow(/at least one conversation/);
   });

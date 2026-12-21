@@ -10,6 +10,7 @@ import { findMergeCandidates, mergeConversations, type MergeCandidate } from './
 import { computeAnalytics, computeDirectChatStats, computeIndividualStats, listConversations, listUsers, messageScope, registerTimeFunctions } from './metrics';
 import { CANONICAL_SCHEMA } from './schema';
 import { buildSnapshot, type BuiltSnapshot, type SnapshotOptions } from './snapshot/build';
+import { withoutPeople } from './snapshot/exclude';
 import { tz } from './time';
 import { all, scalar } from './sql';
 import type {
@@ -102,8 +103,9 @@ export class Engine {
     return listConversations(this.db, filters);
   }
 
-  analytics(filters: Filters, opts: { customAwards?: CustomAwardDef[] } = {}): AnalyticsData {
-    return computeAnalytics(this.db, filters, opts);
+  /** `excludedPeople`: compute as if they had never been in the chat (the Wrapped builder's preview). */
+  analytics(filters: Filters, opts: { customAwards?: CustomAwardDef[]; excludedPeople?: string[] } = {}): AnalyticsData {
+    return withoutPeople(this.db, opts.excludedPeople, () => computeAnalytics(this.db, filters, opts));
   }
 
   users(filters: Filters): User[] {

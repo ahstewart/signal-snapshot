@@ -141,6 +141,23 @@ test('previews a Wrapped, publishes it as an encrypted link and opens it', async
   expect(errors).toEqual([]);
 });
 
+test('leaves an excluded person out of the Wrapped entirely', async ({ page }) => {
+  await openBuilder(page);
+  const row = page.getByTestId('person-row').nth(1);
+  const name = (await row.locator('label').first().innerText()).trim();
+  await row.getByRole('checkbox').uncheck();
+  await expect(row.getByText(/^Left out/)).toBeVisible();
+  // The award preview is recomputed without them.
+  await expect(page.getByText(name, { exact: true })).toHaveCount(1); // just their struck-through row
+  await page.getByRole('button', { name: 'Preview' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByTestId('story')).toBeVisible({ timeout: 30_000 });
+  for (const tab of ['Story', 'Explore', 'People']) {
+    await dialog.getByRole('tab', { name: tab }).click();
+    await expect(dialog.getByText(name)).toHaveCount(0);
+  }
+});
+
 test('opens a downloaded .snapshot file', async ({ page }) => {
   await openBuilder(page);
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download .snapshot file' }).click()]);

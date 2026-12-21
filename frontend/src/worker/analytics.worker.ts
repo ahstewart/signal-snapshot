@@ -78,8 +78,8 @@ const api = {
     return (await engine()).conversations(filters);
   },
 
-  async analytics(filters: Filters, customAwards?: CustomAwardDef[]) {
-    return (await engine()).analytics(filters, { customAwards });
+  async analytics(filters: Filters, customAwards?: CustomAwardDef[], excludedPeople?: string[]) {
+    return (await engine()).analytics(filters, { customAwards, excludedPeople });
   },
 
   async users(filters: Filters) {
