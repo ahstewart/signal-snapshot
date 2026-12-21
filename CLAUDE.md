@@ -71,9 +71,10 @@ or link to it (whoever owns it now controls those links).
     and uses bound parameters only. Local hour/day buckets come from SQL UDFs (`local_hour`, `local_day`,
     `local_dow`) backed by `time.ts`, which is DST-correct. Awards carry their own
     title/suffix/description. Group in-jokes are `customAwards` (keyword or emoji), never hardcoded.
-    Reaction rankings (funniest, most loved…) rank by raw rate (reactions from others per message sent;
-    Funniest: laughs per laughed-at message) among people with at least `RANKING_MIN_MESSAGES` (50)
-    messages, and store it as `rankRate`, which the viewer shows as "per 100". Owner's choice: keep it simple.
+    Reaction rankings (funniest, most loved…) score = reactions per message × log10(messages + 1), so
+    regulars weigh a little more and lurkers can't win on a few messages (Funniest mixes laughs per
+    laughed-at message with laughs per message). No minimum. The owner tried a shrunk rate and a 50-message
+    cut-off and preferred this. Cards show reactions per 100 messages and call the rest "a formula".
   - `engine.ts`: one long-lived canonical DB, multiple sources (`message.sources` bitmask).
 - **`src/worker/`**: `analytics.worker.ts` exposes the engine over Comlink. `client.ts` creates the
   worker (blob bootstrap) and passes the absolute WASM URL. The uploaded file is transferred once and

@@ -16,56 +16,56 @@ export interface RankingDef {
   inStory: boolean;
 }
 
-const MIN = ' Only people who sent at least 50 messages are ranked.';
-const PER_100 = ' Ranked by how many they got per 100 messages they sent (the small number under each total).' + MIN;
+const FORMULA =
+  ' Ranked by a formula based on how many they got per 100 messages (the small number under each total), with a little extra weight for people who post more.';
 
 export const RANKING_DEFS: RankingDef[] = [
   {
     key: 'funniestUsers',
     title: '😂 Funniest',
     unit: 'laughs',
-    note: '😂 and 🤣 reactions from other people. Ranked by laughs per 100 of their messages that got at least one laugh (the small number under each total), so it rewards jokes that make several people laugh.' + MIN,
+    note: '😂 and 🤣 reactions from other people.' + FORMULA + ' Jokes that make several people laugh count extra.',
     inStory: true,
   },
   {
     key: 'mostLovedUsers',
     title: '❤️ Most loved',
     unit: 'hearts',
-    note: '❤️, 😍 and 🥰 reactions from other people.' + PER_100,
+    note: '❤️, 😍 and 🥰 reactions from other people.' + FORMULA,
     inStory: true,
   },
   {
     key: 'mostShockingUsers',
     title: '😮 Most shocking',
     unit: 'gasps',
-    note: '😮, 🤯 and 😱 reactions from other people.' + PER_100,
+    note: '😮, 🤯 and 😱 reactions from other people.' + FORMULA,
     inStory: true,
   },
   {
     key: 'mostDislikedUsers',
     title: '👎 Most disliked',
     unit: 'thumbs down',
-    note: '👎 reactions from other people.' + PER_100 + ' Sorry.',
+    note: '👎 reactions from other people.' + FORMULA + ' Sorry.',
     inStory: true,
   },
   {
     key: 'mostThirstyUsers',
     title: '😩 Most thirsty',
     unit: 'eggplants',
-    note: '🍆 reactions from other people.' + PER_100,
-    inStory: false,
+    note: '🍆 reactions from other people.' + FORMULA,
+    inStory: true,
   },
   {
     key: 'mostRandyUsers',
     title: '🍆 Most randy',
     unit: 'eggplants given',
-    note: '🍆 reactions they handed out to other people. Ranked by how many they gave per 100 messages they sent (the small number under each total).' + MIN,
-    inStory: false,
+    note: '🍆 reactions they handed out to other people. Ranked by a formula based on how many they gave per 100 messages they sent (the small number under each total), with a little extra weight for people who post more.',
+    inStory: true,
   },
 ];
 
-/** The rate a ranking is ordered by (older bundles: the raw rate). */
-export const rankingRate = (u: { rankRate?: number; adjustedRate?: number; rawRate?: number; rate: number }) => u.rankRate ?? u.adjustedRate ?? u.rawRate ?? u.rate;
+/** Reactions per message sent, shown under each total (Funniest keeps it in rawRate). */
+export const rankingRate = (u: { rawRate?: number; rate: number }) => u.rawRate ?? u.rate;
 
 /** Reactions per message as "per 100 messages", one decimal below 10. */
 export const per100 = (rate: number) => {

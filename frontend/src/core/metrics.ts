@@ -164,34 +164,25 @@ const EMOTIONS = {
   eggplant: ['🍆'],
 };
 
-/** Only people who sent at least this many messages in the period appear in the reaction rankings. */
-export const RANKING_MIN_MESSAGES = 50;
-
 function emotionRankings(reactions: ReactionRow[], messagesByAuthor: Map<string, number>, names: Record<string, string>) {
   const name = (id: string) => names[id] ?? 'Unknown';
   const keysOf = (emojis: string[]) => new Set(emojis.map(emojiKey));
-  const sent = (id: string) => messagesByAuthor.get(id) ?? 0;
-  const eligible = (id: string) => sent(id) >= RANKING_MIN_MESSAGES;
-  const ranked = (rows: EmotionUserData[]) => rows.sort((x, y) => y.score - x.score || y.totalReacts - x.totalReacts);
-  const perMessage = (counts: Map<string, number>) =>
-    ranked(
-      [...counts.entries()]
-        .filter(([id]) => eligible(id))
-        .map(([id, totalReacts]) => {
-          const rate = totalReacts / sent(id);
-          return { name: name(id), totalReacts, rate, score: rate, rankRate: rate };
-        }),
-    );
 
-  /** Reactions from other people per message sent. */
+  /** Reactions from other people per message sent, times log10(messages + 1) so regulars weigh a little more. */
   const received = (emojis: string[]): EmotionUserData[] => {
     const keys = keysOf(emojis);
     const counts = new Map<string, number>();
     for (const r of reactions) if (r.author !== r.reactor && keys.has(emojiKey(r.emoji))) counts.set(r.author, (counts.get(r.author) ?? 0) + 1);
-    return perMessage(counts);
+    return [...counts.entries()]
+      .map(([id, totalReacts]) => {
+        const n = messagesByAuthor.get(id) || 1;
+        const rate = totalReacts / n;
+        return { name: name(id), totalReacts, rate, score: rate * Math.log10(n + 1) };
+      })
+      .sort((a, b) => b.score - a.score);
   };
 
-  /** Laughs per message that got at least one laugh. */
+  /** Mostly laughs per laughed-at message (jokes that land hard), partly laughs per message, times the same volume weight. */
   const funny = (emojis: string[]): EmotionUserData[] => {
     const keys = keysOf(emojis);
     const counts = new Map<string, { reacts: number; msgs: Set<string> }>();
@@ -202,22 +193,29 @@ function emotionRankings(reactions: ReactionRow[], messagesByAuthor: Map<string,
       e.reacts++;
       e.msgs.add(r.messageId);
     }
-    return ranked(
-      [...counts.entries()]
-        .filter(([id]) => eligible(id))
-        .map(([id, { reacts, msgs }]) => {
-          const rate = reacts / msgs.size;
-          return { name: name(id), totalReacts: reacts, rate, score: rate, rankRate: rate, rawRate: reacts / sent(id) };
-        }),
-    );
+    return [...counts.entries()]
+      .map(([id, { reacts, msgs }]) => {
+        const rate = reacts / (msgs.size || 1);
+        const total = messagesByAuthor.get(id) ?? 0;
+        const rawRate = total > 0 ? reacts / total : 0;
+        const score = Math.pow(rawRate, 1 / 3) * Math.pow(rate, 2 / 3) * Math.log10(Math.max(total, 1) + 1);
+        return { name: name(id), totalReacts: reacts, rate, score, rawRate };
+      })
+      .sort((a, b) => b.score - a.score);
   };
 
-  /** Reactions given to other people per own message sent. */
+  /** Reactions given to other people per own message sent, with the same volume weight. */
   const given = (emojis: string[]): EmotionUserData[] => {
     const keys = keysOf(emojis);
     const counts = new Map<string, number>();
     for (const r of reactions) if (r.author !== r.reactor && keys.has(emojiKey(r.emoji))) counts.set(r.reactor, (counts.get(r.reactor) ?? 0) + 1);
-    return perMessage(counts);
+    return [...counts.entries()]
+      .map(([id, totalReacts]) => {
+        const n = messagesByAuthor.get(id) || 1;
+        const rate = totalReacts / n;
+        return { name: name(id), totalReacts, rate, score: rate * Math.log10(n + 1) };
+      })
+      .sort((a, b) => b.score - a.score);
   };
 
   return {
