@@ -18,6 +18,7 @@
  *   --budget <chars>   How much of each person's text to read. Default 60000 (about 15,000 tokens).
  *   --only <names>     Comma-separated names to (re)do; the others are kept from the output file.
  *   --about <text>     One line about the group, given to the model as background.
+ *   --style <text>     Extra instructions for the write-up's tone, added to the built-in ones.
  *   --out <file>       Default src/local/personality.json (gitignored).
  *   --dry-run          Show who'd be analysed and how many batches each takes; no model calls.
  *   --port <n>         Ollama's port on 127.0.0.1. Default 11434.
@@ -47,6 +48,7 @@ const { values: args, positionals } = parseArgs({
     budget: { type: 'string', default: '60000' },
     only: { type: 'string' },
     about: { type: 'string' },
+    style: { type: 'string' },
     out: { type: 'string', default: 'src/local/personality.json' },
     'dry-run': { type: 'boolean', default: false },
     port: { type: 'string', default: '11434' },
@@ -189,12 +191,23 @@ function batches(msgs: Msg[]): string[] {
 const SENSITIVE =
   'Leave out anything sensitive: health, relationships, money, work or family trouble, and anything that looks private or said in confidence.';
 
+// Small models drift into corporate and engineering talk ("the critical infrastructure of the group").
+const PLAIN =
+  'Write like a friend roasting another friend at a bar: everyday words, short sentences, concrete and specific. ' +
+  'No business-speak, no tech or engineering metaphors, no therapy-speak: never describe a person as infrastructure, a system, ' +
+  'an asset, a pillar, a backbone, a catalyst, a force multiplier or a stakeholder, and never use words like leverage, bandwidth, ' +
+  'synergy, engagement, dynamic, optimize, ecosystem, framework, deliverables or operational.';
+
+/** Jargon the write-up is retried for (see PLAIN). */
+const JARGON =
+  /\b(infrastructure|backbone|bandwidth|leverag\w*|synerg\w*|stakeholders?|deliverables?|operational|optimi[sz]\w*|ecosystems?|framework|engagement|catalyst|force multiplier|mission[- ]critical|pillar|asset|key player|load[- ]bearing|throughput|output|metrics?|kpis?|roi|scalab\w*|core contributor|value[- ]add)\b/i;
+
 const notesPrompt = (name: string, period: string) =>
   [
     `You are helping write a deadpan year-in-review for a group chat of friends${args.about ? ` (${args.about})` : ''}.`,
     `Below is a sample of messages written by one member, ${name}, ${period}. Each line is a date and one message; reactions from the others are in brackets.`,
     `Write private working notes about ${name}: sense of humour, recurring topics and obsessions, how they treat the others, typical tone and habits, running bits and catchphrases, what excites or annoys them.`,
-    'Short bullet points, at most 150 words. Paraphrase; quote at most a few words.',
+    'Short bullet points, at most 150 words, in plain everyday words. Paraphrase; quote at most a few words.',
     SENSITIVE,
   ].join('\n');
 
@@ -220,6 +233,10 @@ const finalPrompt = (name: string, takenUnits: string[], takenParts: string[]) =
   [
     `You write entries for a group chat's year-in-review${args.about ? ` (${args.about})` : ''}. This entry is about ${name}.`,
     'Tone: deadpan and dry. Mix genuine compliments with gentle roasts. Never cruel.',
+    PLAIN,
+    'The flavour to aim for (about a made-up person): "Dave treats every group plan like a hostage negotiation and somehow always gets the last slice. ' +
+      'Annoyingly, he is also the first to check on anyone having a bad week."',
+    args.style ?? '',
     `Always call them ${name}, in the third person. Never write "you". Don't quote their messages.`,
     SENSITIVE,
     'Reply with JSON:',
@@ -352,6 +369,8 @@ async function main() {
       try {
         result = parseResult(await ollama(MODEL, finalPrompt(p.name, takenUnits(), takenParts()), `Stats: ${facts}\n\nNotes:\n${notes.join('\n\n')}`, RESULT_SCHEMA));
         if (!result.summary || !result.unit.name || !result.bodyPart.name) result = null;
+        // Retry jargon, but keep the last try rather than lose the person.
+        else if (attempt < 2 && JARGON.test([result.summary, result.unit.blurb, result.bodyPart.blurb].join(' '))) result = null;
       } catch {
         result = null;
       }
