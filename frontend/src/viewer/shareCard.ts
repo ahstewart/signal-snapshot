@@ -1,4 +1,4 @@
-import { cardLayout, isCompact, type CardItem, type StoryCard } from './storyCards';
+import { cardLayout, isCompact, type CardItem, type StoryCard, type TextRun } from './storyCards';
 import { GRADIENTS } from './format';
 
 /**
@@ -114,6 +114,50 @@ function textBlock(ctx: Ctx, text: string, font: string, size: number, width: nu
       ctx.font = font;
       ctx.globalAlpha = alpha;
       lines.forEach((l, k) => ctx.fillText(l, x, y + k * size * lh + (size * (lh - 1)) / 2));
+      ctx.globalAlpha = 1;
+    },
+  };
+}
+
+/**
+ * Styled runs, word-wrapped to `width`: plain runs in `font`, strong runs in `strongFont` and underlined
+ * (spaces inside a strong run are underlined too, so a phrase reads as one).
+ */
+function runsBlock(ctx: Ctx, runs: TextRun[], font: string, strongFont: string, size: number, width: number, x: number, alpha = 1, lh = 1.3): Block {
+  type Tok = { text: string; strong: boolean; w: number };
+  const toks: Tok[] = [];
+  for (const r of runs) {
+    ctx.font = r.strong ? strongFont : font;
+    for (const t of r.text.split(/(\s+)/).filter(Boolean)) toks.push({ text: t, strong: Boolean(r.strong), w: ctx.measureText(t).width });
+  }
+  const lines: Tok[][] = [[]];
+  let used = 0;
+  for (const t of toks) {
+    const space = /^\s+$/.test(t.text);
+    if (!space && used + t.w > width && lines[lines.length - 1].length) {
+      while (lines[lines.length - 1].length && /^\s+$/.test(lines[lines.length - 1][lines[lines.length - 1].length - 1].text)) lines[lines.length - 1].pop();
+      lines.push([]);
+      used = 0;
+    }
+    if (space && !lines[lines.length - 1].length) continue;
+    lines[lines.length - 1].push(t);
+    used += t.w;
+  }
+  return {
+    h: lines.length * size * lh,
+    draw: (y) => {
+      ctx.globalAlpha = alpha;
+      lines.forEach((line, k) => {
+        const top = y + k * size * lh + (size * (lh - 1)) / 2;
+        let cx = x;
+        line.forEach((t, i) => {
+          ctx.font = t.strong ? strongFont : font;
+          ctx.fillText(t.text, cx, top);
+          // Underline strong words, and the spaces between two strong words.
+          if (t.strong && (!/^\s+$/.test(t.text) || line[i + 1]?.strong)) ctx.fillRect(cx, top + size * 1.02, t.w, Math.max(3, size * 0.06));
+          cx += t.w;
+        });
+      });
       ctx.globalAlpha = 1;
     },
   };
@@ -275,7 +319,7 @@ export function renderCard(card: StoryCard, index: number, title: string, image?
   }
   if (card.subtitle) {
     gap(40);
-    blocks.push(textBlock(ctx, card.subtitle, `italic 600 58px ${FONT}`, 58, INNER, PAD, 0.95, 1.3));
+    blocks.push(runsBlock(ctx, card.subtitle, `italic 600 58px ${FONT}`, `italic 900 58px ${FONT}`, 58, INNER, PAD, 0.95, 1.35));
   }
   if (card.big) {
     // Shrink long names until they fit on at most two lines.

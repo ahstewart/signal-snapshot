@@ -16,8 +16,8 @@ import { isImageDataUrl, personFeatures } from './personStats';
 export interface StoryCard {
   key: string;
   label: string;
-  /** A line above the big text, e.g. "The Clyde to your Bonnie". */
-  subtitle?: string;
+  /** A line above the big text, e.g. "The Clyde to your Bonnie"; `strong` parts are bold and underlined. */
+  subtitle?: TextRun[];
   /** The lines are free text (e.g. a write-up): show them as plain paragraphs, never as labels or rankings. */
   plain?: boolean;
   big?: string;
@@ -40,6 +40,15 @@ export interface StoryCard {
   /** Interactive cards (e.g. "find yourself") aren't shareable as images. */
   custom?: () => ReactNode;
 }
+
+/** A piece of a styled line. */
+export interface TextRun {
+  text: string;
+  strong?: boolean;
+}
+
+/** The plain text of styled runs. */
+export const runsText = (runs: TextRun[]) => runs.map((r) => r.text).join('');
 
 export interface StoryQuiz {
   question: string;
@@ -237,21 +246,6 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
 
   const names = people.map((p) => p.name);
 
-  // Quiz: the top reaction, asked before the reactions cards.
-  const emojis = a.reactions.top_emojis;
-  if (emojis.length >= 3) {
-    out.push({
-      key: 'quiz-emoji',
-      label: 'Quiz time',
-      lines: [],
-      quiz: {
-        question: "What was the group's most used reaction?",
-        ...choices(emojis[0].emoji, emojis.slice(1, 4).map((e) => e.emoji), `${meta.title}|emoji`),
-        reveal: [`${emojis[0].emoji}, ${fmtNum(emojis[0].count)} times.`],
-      },
-    });
-  }
-
   const totalReactions = a.reactions.total_reactions;
   if (totalReactions > 0) {
     const giver = [...people].sort((x, y) => y.reactionsGiven - x.reactionsGiven)[0];
@@ -269,7 +263,23 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
     });
   }
 
-  // The group's top reactions, right after the reaction total.
+  // Quiz: the runner-up reaction (the top one is usually a laugh, too easy), between the reaction total and
+  // the card that lists them.
+  const emojis = a.reactions.top_emojis;
+  if (emojis.length >= 3) {
+    out.push({
+      key: 'quiz-emoji',
+      label: 'Quiz time',
+      lines: [],
+      quiz: {
+        question: `What was the group's most used reaction after ${emojis[0].emoji}?`,
+        ...choices(emojis[1].emoji, emojis.slice(2, 5).map((e) => e.emoji), `${meta.title}|emoji`),
+        reveal: [`${emojis[1].emoji}, ${fmtNum(emojis[1].count)} times (${emojis[0].emoji}: ${fmtNum(emojis[0].count)}).`],
+      },
+    });
+  }
+
+  // The group's top reactions.
   if (a.reactions.top_emojis.length) {
     out.push({
       key: 'emojis',
@@ -278,7 +288,6 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
       lines: a.reactions.top_emojis.slice(0, 5).map((e, i) => `#${i + 1}  ${e.emoji}: ${fmtNum(e.count)}`),
     });
   }
-
 
   // Quiz: who sent the most (asked before the leaderboard gives it away).
   const chatty = people.filter((p) => p.messages > 0);
@@ -496,18 +505,19 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
 }
 
 /** The quiz verdict, from the share of answers right. */
-function quizVerdict(name: string, share: number): string {
-  if (share === 1) return `A perfect score. ${name} has either been paying attention or cheating.`;
-  if (share >= 2 / 3) return `${name} knows the group well. Possibly too well.`;
-  if (share >= 1 / 3) return `${name} has clearly been skimming the chat.`;
-  return `${name} has never opened this chat in their life.`;
+function quizVerdict(share: number): string {
+  if (share === 1) return 'A perfect score. Either paying attention or cheating.';
+  if (share >= 2 / 3) return 'Knows the group well. Possibly too well.';
+  if (share >= 1 / 3) return 'Has clearly been skimming the chat.';
+  return 'Has never opened this chat in their life.';
 }
 
 /**
- * The viewer's quiz results, shareable as an image: how many of the story's quizzes they got right.
+ * The viewer's quiz results, shareable as an image: how many of the story's quizzes they got right. It comes
+ * at the end of the group cards, before the viewer picks their name, so it names nobody.
  * `picks` = quiz card key -> option index tapped. Null until they've answered at least one.
  */
-export function quizScoreCard(bundle: SnapshotBundle, cards: StoryCard[], picks: Record<string, number>, personName: string): StoryCard | null {
+export function quizScoreCard(bundle: SnapshotBundle, cards: StoryCard[], picks: Record<string, number>): StoryCard | null {
   const quizzes = cards.filter((c) => c.quiz);
   if (!quizzes.some((c) => picks[c.key] != null)) return null;
   const right = quizzes.filter((c) => picks[c.key] === c.quiz!.answer).length;
@@ -516,7 +526,7 @@ export function quizScoreCard(bundle: SnapshotBundle, cards: StoryCard[], picks:
     key: 'me-quiz',
     label: bundle.meta.quizTitle?.trim() || 'How well do you know the group?',
     big: `${right}/${quizzes.length}`,
-    lines: [`${personName}'s quiz score`, quizVerdict(personName, right / quizzes.length)],
+    lines: ['quiz score', quizVerdict(right / quizzes.length)],
     sections: [
       {
         title: 'The questions',
@@ -598,7 +608,7 @@ export function buildPersonalCards(bundle: SnapshotBundle, personId: string): St
     out.push({
       key: 'me-soulmate',
       label: 'Signal Soulmate',
-      ...(duo ? { subtitle: `The ${duo[0]} to your ${duo[1]}` } : {}),
+      ...(duo ? { subtitle: [{ text: 'The ' }, { text: duo[0], strong: true }, { text: ' to your ' }, { text: duo[1], strong: true }] } : {}),
       big: name(soulmate.personId),
       lines: [`${fmtNum(soulmate.count)} back-and-forths with ${person.name}`],
       note: 'A back-and-forth is one of them replying within 10 minutes of the other.',

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { Engine } from './engine';
-import { computeAnalytics } from './metrics';
+import { computeAnalytics, SMALL_SAMPLE_EXPONENT } from './metrics';
 import { loadSql } from './testing/signalDb';
 
 /**
@@ -62,21 +62,39 @@ describe('reaction rankings', () => {
     expect(disliked[2].score).toBeCloseTo((3 / 9) * 1);
   });
 
-  it('ranks Funniest by laughs per laughed-at message', () => {
+  // Messages sent: Ann 999, Bob 99, Lou 9, Rex 9, so the group average is 279.
+  const handicap = (n: number) => Math.min(1, n / 279) ** SMALL_SAMPLE_EXPONENT;
+
+  it('ranks Funniest by laughs per laughed-at message, handicapping people below the average', () => {
     const funny = data().funniestUsers;
     expect(funny.map((u) => [u.name, u.rate, u.totalReacts])).toEqual([
       ['Lou', 3, 3],
       ['Ann', 1, 100],
     ]);
     expect(funny[0].rawRate).toBeCloseTo(3 / 9);
+    // Lou's 3 laughs a joke still beat Ann's 1, but count for about half.
+    expect(funny[0].score).toBeCloseTo(3 * handicap(9));
+    expect(handicap(9)).toBeLessThan(0.55);
+    expect(funny[1].score).toBe(1);
   });
 
-  it('ranks Most loved by hearts per hearted message, ties to the bigger total', () => {
+  it('lets a regular beat a rare poster with the same average', () => {
+    // Hearts per hearted message: Ann 1 on 999 messages, Lou 1 on 9. Lou is far below the group average.
     const loved = data().mostLovedUsers;
-    expect(loved.map((u) => u.name)).toEqual(['Bob', 'Ann', 'Lou']);
-    // Bob: 62 hearts on 61 messages. Ann and Lou: one each, so Ann's 250 beat Lou's 3.
-    expect(loved[0].rate).toBeCloseTo(62 / 61);
-    expect(loved[1].rate).toBe(1);
+    const ann = loved.find((u) => u.name === 'Ann')!;
+    const lou = loved.find((u) => u.name === 'Lou')!;
+    expect(ann.rate).toBe(lou.rate);
+    expect(ann.score).toBeGreaterThan(lou.score);
+  });
+
+  it('ranks Most loved by hearts per hearted message, with the handicap', () => {
+    const loved = data().mostLovedUsers;
+    // Bob's slightly higher average doesn't make up for posting well under the group average.
+    expect(loved.map((u) => u.name)).toEqual(['Ann', 'Bob', 'Lou']);
+    // Bob: 62 hearts on 61 messages, handicapped for his 99 messages. Ann: one each, 999 messages.
+    expect(loved[1].rate).toBeCloseTo(62 / 61);
+    expect(loved[1].score).toBeCloseTo((62 / 61) * handicap(99));
+    expect(loved[0].rate).toBe(1);
   });
 
   it('counts eggplants given to other people only', () => {

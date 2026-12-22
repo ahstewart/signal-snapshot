@@ -7,7 +7,7 @@ import { loadSql } from '../core/testing/signalDb';
 import { ANIMALS, assignPersonas, UNITS, WISDOM } from '../components/personas';
 import { personFeatures, type PersonFeatures } from './personStats';
 import { compareToGroup } from './compare';
-import { buildPersonalCards, buildStoryCards, cardLayout, parseCardLine, quizScoreCard } from './storyCards';
+import { buildPersonalCards, buildStoryCards, cardLayout, parseCardLine, quizScoreCard, runsText } from './storyCards';
 
 /** The Wrapped story's structure: welcome, separate messages/reactions, runner-ups, rankings, a few awards. */
 let engine: Engine;
@@ -317,8 +317,9 @@ describe('personal reactions and partner', () => {
     }).bundle;
     expect(withDuos.duos?.p1).toEqual(['Bonnie', 'Clyde']);
     expect(withDuos.duos?.p2).toEqual(['salt', 'pepper']);
-    expect(buildPersonalCards(withDuos, 'p1').find((c) => c.key === 'me-soulmate')!.subtitle).toBe('The Bonnie to your Clyde');
-    expect(buildPersonalCards(withDuos, 'p2').find((c) => c.key === 'me-soulmate')!.subtitle).toBe('The salt to your pepper');
+    const subtitle = (id: string) => buildPersonalCards(withDuos, id).find((c) => c.key === 'me-soulmate')!.subtitle!;
+    expect(subtitle('p1')).toEqual([{ text: 'The ' }, { text: 'Bonnie', strong: true }, { text: ' to your ' }, { text: 'Clyde', strong: true }]);
+    expect(runsText(subtitle('p2'))).toBe('The salt to your pepper');
   });
 
   it('shows their write-up right before their words of wisdom, or last without one', () => {
@@ -372,30 +373,33 @@ describe('quizzes', () => {
     expect(at('quiz-chatter')).toBeLessThan(at('chatters'));
     expect(at('quiz-duo')).toBe(at('duos') - 1);
     expect(answer('quiz-duo')).toBe(cards[at('duos')].big);
-    // The top reactions follow the reaction total, so their quiz comes just before both.
-    expect(at('emojis')).toBe(at('reactions') + 1);
-    expect(at('quiz-emoji')).toBe(at('reactions') - 1);
-    expect(answer('quiz-emoji')).toBe(b.analytics.reactions.top_emojis[0].emoji);
+    // The reaction quiz sits between the reaction total and the top reactions, and asks for the runner-up.
+    expect(at('quiz-emoji')).toBe(at('reactions') + 1);
+    expect(at('emojis')).toBe(at('reactions') + 2);
+    const top = b.analytics.reactions.top_emojis;
+    expect(cards[at('quiz-emoji')].quiz!.question).toBe(`What was the group's most used reaction after ${top[0].emoji}?`);
+    expect(answer('quiz-emoji')).toBe(top[1].emoji);
+    expect(cards[at('quiz-emoji')].quiz!.options).not.toContain(top[0].emoji);
   });
 
   it('scores the viewer\'s answers on a shareable card', () => {
     const b = { ...bundleWith(), meta: { ...bundleWith().meta, quizTitle: 'How well do you know them?' } };
     const cards = buildStoryCards(b);
     const quizzes = cards.filter((c) => c.quiz);
-    expect(quizScoreCard(b, cards, {}, 'Ann')).toBeNull();
+    expect(quizScoreCard(b, cards, {})).toBeNull();
     // First right, second wrong, the rest skipped.
     const [q1, q2] = quizzes;
     const picks = { [q1.key]: q1.quiz!.answer, [q2.key]: (q2.quiz!.answer + 1) % q2.quiz!.options.length };
-    const card = quizScoreCard(b, cards, picks, 'Ann')!;
+    const card = quizScoreCard(b, cards, picks)!;
     expect(card).toMatchObject({ key: 'me-quiz', label: 'How well do you know them?', big: `1/${quizzes.length}` });
-    expect(card.lines[0]).toBe("Ann's quiz score");
+    expect(card.lines[0]).toBe('quiz score');
     expect(card.sections![0].lines).toEqual([`✓ ${q1.quiz!.question}`, `✗ ${q2.quiz!.question}`, ...quizzes.slice(2).map((c) => `– ${c.quiz!.question}`)]);
     expect(card.note).toBe(`${quizzes.length - 2} skipped.`);
     const all = Object.fromEntries(quizzes.map((c) => [c.key, c.quiz!.answer]));
-    expect(quizScoreCard({ ...b, meta: { ...b.meta, quizTitle: undefined } }, cards, all, 'Ann')).toMatchObject({
+    expect(quizScoreCard({ ...b, meta: { ...b.meta, quizTitle: undefined } }, cards, all)).toMatchObject({
       label: 'How well do you know the group?',
       big: `${quizzes.length}/${quizzes.length}`,
-      lines: ["Ann's quiz score", expect.stringMatching(/^A perfect score/)],
+      lines: ['quiz score', expect.stringMatching(/^A perfect score/)],
     });
   });
 

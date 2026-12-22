@@ -186,6 +186,9 @@ const EMOTIONS = {
   eggplant: ['🍆'],
 };
 
+/** How hard the average-based rankings handicap people below the group's average message count (0 = not at all). */
+export const SMALL_SAMPLE_EXPONENT = 0.2;
+
 function emotionRankings(reactions: ReactionRow[], messagesByAuthor: Map<string, number>, names: Record<string, string>) {
   const name = (id: string) => names[id] ?? 'Unknown';
   const keysOf = (emojis: string[]) => new Set(emojis.map(emojiKey));
@@ -204,9 +207,16 @@ function emotionRankings(reactions: ReactionRow[], messagesByAuthor: Map<string,
       .sort((a, b) => b.score - a.score);
   };
 
+  // The group's average messages per person who posted, for the small-sample handicap below.
+  const posters = [...messagesByAuthor.values()].filter((n) => n > 0);
+  const groupAverage = posters.length ? posters.reduce((a, n) => a + n, 0) / posters.length : 0;
+
   /**
    * The average number of these reactions on a person's messages that got at least one: how hard a joke
-   * lands, not how often. rate = score = that average; ties go to the bigger total. rawRate = per message sent.
+   * lands, not how often. rate = that average; rawRate = per message sent. score = rate × a small handicap
+   * for people who posted less than the group average, (messages / average)^SMALL_SAMPLE_EXPONENT (never
+   * above 1): a rare poster chiming in is more likely to get a reaction just for showing up. Ties go to the
+   * bigger total.
    */
   const average = (emojis: string[]): EmotionUserData[] => {
     const keys = keysOf(emojis);
@@ -222,7 +232,8 @@ function emotionRankings(reactions: ReactionRow[], messagesByAuthor: Map<string,
       .map(([id, { reacts, msgs }]) => {
         const rate = reacts / (msgs.size || 1);
         const total = messagesByAuthor.get(id) ?? 0;
-        return { name: name(id), totalReacts: reacts, rate, score: rate, rawRate: total > 0 ? reacts / total : 0 };
+        const handicap = groupAverage > 0 ? Math.min(1, total / groupAverage) ** SMALL_SAMPLE_EXPONENT : 1;
+        return { name: name(id), totalReacts: reacts, rate, score: rate * handicap, rawRate: total > 0 ? reacts / total : 0 };
       })
       .sort((a, b) => b.score - a.score || b.totalReacts - a.totalReacts || a.name.localeCompare(b.name));
   };

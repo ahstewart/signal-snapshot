@@ -4,7 +4,7 @@ import { CheckCircle as RightIcon, Cancel as WrongIcon, Image as ImageIcon, Info
 import type { SnapshotBundle } from '../core/snapshot/types';
 import { GRADIENTS } from './format';
 import { saveCardImage } from './shareCard';
-import { buildPersonalCards, buildStoryCards, cardLayout, isCompact, quizScoreCard, snapshotYear, type CardItem, type StoryCard, type StoryQuiz } from './storyCards';
+import { buildPersonalCards, buildStoryCards, cardLayout, isCompact, quizScoreCard, snapshotYear, type CardItem, type StoryCard, type StoryQuiz, type TextRun } from './storyCards';
 
 export { buildStoryCards, type StoryCard } from './storyCards';
 
@@ -30,9 +30,19 @@ const Label: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 const Big: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <Typography sx={{ fontWeight: 900, fontSize: { xs: '2.6rem', md: '3.8rem' }, lineHeight: 1.05, mt: 2, overflowWrap: 'anywhere' }}>{children}</Typography>
 );
-/** A line above the big text ("The Clyde to your Bonnie"). */
-const Subtitle: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <Typography sx={{ fontWeight: 600, fontStyle: 'italic', fontSize: { xs: '1.3rem', md: '1.6rem' }, lineHeight: 1.3, mt: 2, opacity: 0.95 }}>{children}</Typography>
+/** A line above the big text ("The Clyde to your Bonnie"), with its strong parts bold and underlined. */
+const Subtitle: React.FC<{ runs: TextRun[] }> = ({ runs }) => (
+  <Typography sx={{ fontWeight: 600, fontStyle: 'italic', fontSize: { xs: '1.3rem', md: '1.6rem' }, lineHeight: 1.4, mt: 2, opacity: 0.95 }}>
+    {runs.map((r, k) =>
+      r.strong ? (
+        <Box key={k} component="span" sx={{ fontWeight: 900, textDecoration: 'underline', textDecorationThickness: '2px', textUnderlineOffset: '4px' }}>
+          {r.text}
+        </Box>
+      ) : (
+        <React.Fragment key={k}>{r.text}</React.Fragment>
+      ),
+    )}
+  </Typography>
 );
 const Caption: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <Typography sx={{ fontWeight: 500, fontSize: { xs: '1.2rem', md: '1.45rem' }, opacity: 0.92, mt: 0.5 }}>{children}</Typography>
@@ -239,8 +249,12 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
   const [viewer, setViewer] = useState<string | null>(null);
   const [i, setI] = useState(0);
   const [picks, setPicks] = useState<Record<string, number>>({});
+  // Their quiz results, to share with the group: after the group cards, before they pick their name.
+  const score = useMemo(() => quizScoreCard(bundle, groupCards, picks), [bundle, groupCards, picks]);
+  const whoIndex = groupCards.length + (score ? 1 : 0);
   const cards = useMemo<StoryCard[]>(() => {
     const out = [...groupCards];
+    if (score) out.push(score);
     out.push({
       key: 'who',
       label: 'Who are you?',
@@ -254,7 +268,7 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
               onClick={(e) => {
                 e.stopPropagation();
                 setViewer(p.id);
-                setI(groupCards.length + 1);
+                setI(whoIndex + 1);
               }}
               sx={{ ...pickButton, ...(p.id === viewer ? { bgcolor: 'rgba(255,255,255,0.45)' } : {}) }}
             >
@@ -268,9 +282,6 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
     const me = people.find((p) => p.id === viewer);
     const year = snapshotYear(bundle);
     out.push(...buildPersonalCards(bundle, viewer));
-    // Their quiz results, to share with the group (once they've answered at least one).
-    const score = me && quizScoreCard(bundle, groupCards, picks, me.name);
-    if (score) out.push(score);
     out.push({
       key: 'me-end',
       label: "That's a wrap",
@@ -281,14 +292,14 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
           <Button variant="contained" sx={pickButton} onClick={(e) => (e.stopPropagation(), onPickPerson(viewer))}>
             Open {me?.name}'s full page
           </Button>
-          <Button variant="contained" sx={pickButton} onClick={(e) => (e.stopPropagation(), setI(groupCards.length))}>
+          <Button variant="contained" sx={pickButton} onClick={(e) => (e.stopPropagation(), setI(whoIndex))}>
             Pick someone else
           </Button>
         </Box>
       ),
     });
     return out;
-  }, [bundle, groupCards, people, viewer, onPickPerson, picks]);
+  }, [bundle, groupCards, people, viewer, onPickPerson, score, whoIndex]);
 
   const go = useCallback((d: number) => setI((x) => Math.max(0, Math.min(cards.length - 1, x + d))), [cards.length]);
   useEffect(() => {
@@ -333,7 +344,7 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
       <Box sx={{ px: { xs: 3, md: 5 }, py: { xs: 4, md: 6 }, display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: { xs: 'calc(100vh - 180px)', md: 580 } }}>
         <Label>{card.label}</Label>
         {card.picture && <Portrait picture={card.picture} />}
-        {card.subtitle && <Subtitle>{card.subtitle}</Subtitle>}
+        {card.subtitle && <Subtitle runs={card.subtitle} />}
         {card.big && <Big>{card.big}</Big>}
         {layout.caption && <Caption>{layout.caption}</Caption>}
         {card.note && card.noteFirst && <Note top>{card.note}</Note>}

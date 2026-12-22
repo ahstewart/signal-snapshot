@@ -76,8 +76,8 @@ or link to it (whoever owns it now controls those links).
     `local_dow`) backed by `time.ts`, which is DST-correct. Awards carry their own
     title/suffix/description. Group in-jokes are `customAwards` (keyword or emoji), never hardcoded.
     Reaction rankings: Funniest, Most loved and Most shocking rank by the average number of those
-    reactions on a person's messages that got at least one (ties: bigger total), an experiment the owner asked
-    for. The others (disliked, thirsty, randy) score = reactions per message × log10(messages + 1), so regulars
+    reactions on a person's messages that got at least one (ties: bigger total), times a small handicap for people
+    below the group's average message count, (messages / average)^`SMALL_SAMPLE_EXPONENT` (0.2), capped at 1. The others (disliked, thirsty, randy) score = reactions per message × log10(messages + 1), so regulars
     weigh a little more. No minimum. The owner tried a shrunk rate and a 50-message cut-off and preferred neither. Cards show reactions per 100 messages and call the rest "a formula".
   - `engine.ts`: one long-lived canonical DB, multiple sources (`message.sources` bitmask).
 - **`src/worker/`**: `analytics.worker.ts` exposes the engine over Comlink. `client.ts` creates the
@@ -128,8 +128,8 @@ or link to it (whoever owns it now controls those links).
     back). The builder's award preview uses the same path (`engine.analytics(..., { excludedPeople })`).
     The story has up to 6 quizzes (`quiz` cards in `storyCards.ts`: who sent the most, busiest single day,
     chattiest duo, top reaction, top of Funniest, an award without its own card), each before the card that gives it
-    away, with deterministic options. After the viewer picks their name, `quizScoreCard` shows their score as a
-    shareable card (title: `meta.quizTitle`). Their personal cards include a Signal Soulmate card (who they trade the most
+    away, with deterministic options. After the group cards, before "Who are you?", `quizScoreCard` shows the
+    viewer's score as a shareable card (title: `meta.quizTitle`); it names nobody, since no name is picked yet. Their personal cards include a Signal Soulmate card (who they trade the most
     back-and-forths with, subtitled with their duo from `bundle.duos`) and, when the creator added one, their
     blurb ("Your year in a nutshell", `plain` so free text never parses as labels) right before their words of wisdom. Every included award shows on the Explore and People tabs; only up to 10 starred ones
     (`meta.featuredAwards`, defaults in `core/snapshot/featured.ts`) get their own story card.
