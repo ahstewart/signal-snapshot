@@ -13,6 +13,8 @@ export interface Filters {
   endMs?: number;
   /** IANA time zone used for hour/day/weekday bucketing, e.g. "America/Los_Angeles". */
   timeZone: string;
+  /** People who live elsewhere: person id -> IANA zone for their own messages' hours and days. */
+  personTimeZones?: Record<string, string>;
 }
 
 export type CustomAwardDef =

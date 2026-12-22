@@ -126,8 +126,16 @@ const Panel: React.FC<{ items: CardItem[]; sections: { title: string; items: Car
 };
 
 /** What the card measures, set apart at the bottom. */
-const Note: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <Box sx={{ display: 'flex', gap: 1, alignItems: 'flex-start', mt: 3, pt: 1.5, borderTop: '1px solid rgba(255,255,255,0.35)' }}>
+/** The card's explanation: at the bottom under a rule, or (`top`) right under the title. */
+const Note: React.FC<{ children: React.ReactNode; top?: boolean }> = ({ children, top }) => (
+  <Box
+    sx={{
+      display: 'flex',
+      gap: 1,
+      alignItems: 'flex-start',
+      ...(top ? { mt: 1.5 } : { mt: 3, pt: 1.5, borderTop: '1px solid rgba(255,255,255,0.35)' }),
+    }}
+  >
     <InfoIcon sx={{ fontSize: '1.05rem', mt: '2px', opacity: 0.85 }} />
     <Typography sx={{ fontWeight: 400, fontSize: { xs: '0.85rem', md: '0.92rem' }, lineHeight: 1.45, opacity: 0.92 }}>{children}</Typography>
   </Box>
@@ -319,6 +327,7 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
         {card.picture && <Portrait picture={card.picture} />}
         {card.big && <Big>{card.big}</Big>}
         {layout.caption && <Caption>{layout.caption}</Caption>}
+        {card.note && card.noteFirst && <Note top>{card.note}</Note>}
         {card.quiz && <Quiz quiz={card.quiz} picked={picks[card.key]} onPick={(k) => setPicks((p) => ({ ...p, [card.key]: k }))} />}
         {card.custom
           ? layout.items.map((it, k) => <Item key={k} item={it} compact={compact} />)
@@ -326,7 +335,7 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
         {card.quote && (
           <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.7rem', md: '2.2rem' }, lineHeight: 1.25, mt: 3 }}>“{card.quote}”</Typography>
         )}
-        {card.note && <Note>{card.note}</Note>}
+        {card.note && !card.noteFirst && <Note>{card.note}</Note>}
         {card.custom?.()}
         {i === 0 && <Typography sx={{ mt: 4, opacity: 0.8 }}>Tap to continue →</Typography>}
       </Box>

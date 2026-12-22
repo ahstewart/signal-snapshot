@@ -20,7 +20,7 @@ import { awardAmount } from '../utils/awardText';
 import CubeExplorer from './CubeExplorer';
 import { fmtHour, fmtNum, fmtRange } from './format';
 import { busiestMonth, fmtMonth, longestStreak } from './insights';
-import { per100, rankingRate, RANKING_DEFS, type RankingDef } from './rankings';
+import { rankingDetail, RANKING_DEFS, type RankingDef } from './rankings';
 import { ACCENT, Section, Stat, SubTitle, Tiles } from './ui';
 
 const MEDALS = ['#f2b705', '#a7b1bd', '#cd7f32'];
@@ -69,7 +69,7 @@ const RankingCard: React.FC<{ def: RankingDef; rows: EmotionUserData[]; color: s
                 {fmtNum(u.totalReacts)} <Typography component="span" variant="body2" color="text.secondary">{def.unit}</Typography>
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                {per100(rankingRate(u))} per 100 msgs
+                {rankingDetail(def, u, true)}
               </Typography>
             </Box>
           </Box>

@@ -14,6 +14,11 @@ export interface RankingDef {
   note: string;
   /** Gets a story card (the rest are on Explore only). */
   inStory: boolean;
+  /**
+   * Ranked by the average on messages that got at least one (rate), shown as "2.3 per <average>".
+   * Unset: ranked by a volume-weighted rate per message sent, shown "per 100".
+   */
+  average?: string;
 }
 
 const FORMULA =
@@ -24,22 +29,25 @@ export const RANKING_DEFS: RankingDef[] = [
     key: 'funniestUsers',
     title: '😂 Funniest',
     unit: 'laughs',
-    note: '😂 and 🤣 reactions from other people.' + FORMULA + ' Jokes that make several people laugh count extra.',
+    note: '😂 and 🤣 reactions from other people. Ranked by the average number of laughs on their messages that got at least one (the small number under each total), so jokes that make several people laugh win.',
     inStory: true,
+    average: 'laughed-at message',
   },
   {
     key: 'mostLovedUsers',
     title: '❤️ Most loved',
     unit: 'hearts',
-    note: '❤️, 😍 and 🥰 reactions from other people.' + FORMULA,
+    note: '❤️, 😍 and 🥰 reactions from other people. Ranked by the average number of hearts on their messages that got at least one (the small number under each total).',
     inStory: true,
+    average: 'hearted message',
   },
   {
     key: 'mostShockingUsers',
     title: '😮 Most shocking',
     unit: 'gasps',
-    note: '😮, 🤯 and 😱 reactions from other people.' + FORMULA,
+    note: '😮, 🤯 and 😱 reactions from other people. Ranked by the average number of gasps on their messages that got at least one (the small number under each total).',
     inStory: true,
+    average: 'gasped-at message',
   },
   {
     key: 'mostDislikedUsers',
@@ -64,8 +72,12 @@ export const RANKING_DEFS: RankingDef[] = [
   },
 ];
 
-/** Reactions per message sent, shown under each total (Funniest keeps it in rawRate). */
+/** Reactions per message sent (rankings by average keep it in rawRate). */
 export const rankingRate = (u: { rawRate?: number; rate: number }) => u.rawRate ?? u.rate;
+
+/** The small number under each total: "2.3 per laughed-at message", or "12 per 100" (`long`: "per 100 msgs"). */
+export const rankingDetail = (def: RankingDef, u: { rawRate?: number; rate: number }, long = false) =>
+  def.average ? `${u.rate.toFixed(1)} per ${def.average}` : `${per100(rankingRate(u))} per 100${long ? ' msgs' : ''}`;
 
 /** Reactions per message as "per 100 messages", one decimal below 10. */
 export const per100 = (rate: number) => {

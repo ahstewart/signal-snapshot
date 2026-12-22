@@ -6,8 +6,8 @@ import type { ReactNode } from 'react';
 import type { SnapshotBundle } from '../core/snapshot/types';
 import { featuredAwards } from '../core/snapshot/featured';
 import { awardAmount } from '../utils/awardText';
-import { fmtDay, fmtHour, fmtNum, fmtRange } from './format';
-import { per100, rankingRate, RANKING_DEFS } from './rankings';
+import { fmtDay, fmtHour, fmtNum, fmtRange, zoneName } from './format';
+import { rankingDetail, RANKING_DEFS } from './rankings';
 import { badgesFor, busiestMonth, conversationPairs, fmtMonth, fmtShortMonth, longestSilence, longestStreak, monthlyMvps, ordinalBadge, talksMostWith } from './insights';
 import { compareToGroup, COMPARE_MIN_MESSAGES, fmtRatio } from './compare';
 import { isImageDataUrl, personFeatures } from './personStats';
@@ -25,6 +25,8 @@ export interface StoryCard {
   sections?: { title: string; lines: string[]; awards?: boolean }[];
   /** A short explanation of what the card measures. */
   note?: string;
+  /** Show the note under the title, before the details (e.g. how a ranking is decided). */
+  noteFirst?: boolean;
   /** A portrait: an emoji on a coloured disc, or an uploaded picture. */
   picture?: { emoji: string; colors?: [string, string]; image?: string; alt: string };
   /** A line shown large, e.g. words of wisdom. */
@@ -45,6 +47,32 @@ export interface StoryQuiz {
   /** Shown once the viewer has picked. */
   reveal: string[];
 }
+
+/** Awards and comparisons that count messages by time of day, so their cards say which time zone. */
+const CLOCK_AWARDS = new Set(['most_night_owl', 'most_early_bird', 'on_the_clock']);
+const CLOCK_COMPARISONS = new Set(['night', 'morning', 'office']);
+
+/** "Times are in Pacific Time." plus anyone counted in their own zone: "Sam's are in Eastern Time." */
+export function timesNote(bundle: SnapshotBundle): string {
+  const byZone = new Map<string, string[]>();
+  for (const [id, zone] of Object.entries(bundle.meta.personTimeZones ?? {})) {
+    const person = bundle.people.find((p) => p.id === id);
+    if (!person) continue;
+    const z = zoneName(zone);
+    byZone.set(z, [...(byZone.get(z) ?? []), `${person.name}'s`]);
+  }
+  const and = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0]);
+  return [
+    `Times are in ${zoneName(bundle.meta.timeZone)}.`,
+    ...[...byZone].map(([z, names]) => `${and(names)} are in ${z}.`),
+  ].join(' ');
+}
+
+/** One person's zone: "Times are in Eastern Time." */
+const personTimesNote = (bundle: SnapshotBundle, personId: string) =>
+  `Times are in ${zoneName(bundle.meta.personTimeZones?.[personId] ?? bundle.meta.timeZone)}.`;
+
+const withNote = (note: string | undefined, extra: string) => (note ? `${note}${/[.!?]$/.test(note) ? '' : '.'} ${extra}` : extra);
 
 /** A small deterministic shuffle, so a quiz's options stay put between renders and viewers. */
 function shuffled<T>(items: T[], seed: string): T[] {
@@ -232,6 +260,7 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
         `${fmtNum(peakN)} messages were sent in that hour of the day.`,
         ...(night > 0 ? [`${fmtNum(night)} were sent between midnight and 5 AM.`] : []),
       ],
+      note: timesNote(bundle),
     });
   }
 
@@ -339,7 +368,7 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
     out.push({
       key: 'rankings-intro',
       label: 'And now',
-      big: 'The rankings',
+      big: 'Some rankings',
       lines: [],
       note: 'The top 10 for each kind of reaction. The full lists are on the Explore tab.',
     });
@@ -362,8 +391,9 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
     out.push({
       key: `rank-${r.key}`,
       label: r.title,
-      lines: a[r.key].slice(0, 10).map((u, i) => `#${i + 1}  ${u.name}: ${fmtNum(u.totalReacts)} ${r.unit} (${per100(rankingRate(u))} per 100)`),
+      lines: a[r.key].slice(0, 10).map((u, i) => `#${i + 1}  ${u.name}: ${fmtNum(u.totalReacts)} ${r.unit} (${rankingDetail(r, u)})`),
       note: r.note,
+      noteFirst: true,
     });
   }
 
@@ -385,7 +415,7 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
       label: `🏆 ${award.title ?? key}`,
       big: award.winner ?? '',
       lines: [awardAmount(award.count, award.suffix)],
-      note: award.description,
+      note: CLOCK_AWARDS.has(key) ? withNote(award.description, timesNote(bundle)) : award.description,
     });
   }
   const quizKey =
@@ -405,7 +435,7 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
         question: `Who won ${award.title ?? 'this award'}?`,
         hint: award.description || undefined,
         ...choices(award.winner!, shuffled(names, `${meta.title}|award`), `${meta.title}|${quizKey}`),
-        reveal: [`${award.winner}: ${awardAmount(award.count, award.suffix)}.`],
+        reveal: [`${award.winner}: ${awardAmount(award.count, award.suffix)}.`, ...(CLOCK_AWARDS.has(quizKey) ? [timesNote(bundle)] : [])],
       },
     });
   }
@@ -470,6 +500,7 @@ export function buildPersonalCards(bundle: SnapshotBundle, personId: string): St
         ...(f.night >= 0.05 ? [`${Math.round(f.night * 100)}% of their messages were sent between midnight and 5 AM.`] : []),
         ...(partner ? [`Partner in crime: ${name(partner.personId)} (${fmtNum(partner.count)} back-and-forths).`] : []),
       ],
+      note: personTimesNote(bundle, personId),
     });
   }
 
@@ -566,6 +597,7 @@ function comparisonCards(bundle: SnapshotBundle, personId: string, name: string)
         `${name}: ${head.mine}. Everyone else: ${head.others} on average.`,
         standing,
       ],
+      ...(CLOCK_COMPARISONS.has(head.key) ? { note: timesNote(bundle) } : {}),
     },
   ];
   const rest = all.filter((c) => c !== head).slice(0, 5);
@@ -574,7 +606,7 @@ function comparisonCards(bundle: SnapshotBundle, personId: string, name: string)
       key: 'me-compare',
       label: `${name} vs the group`,
       lines: rest.map((c) => c.line),
-      note,
+      note: rest.some((c) => CLOCK_COMPARISONS.has(c.key)) ? `${note} ${timesNote(bundle)}` : note,
     });
   }
   return cards;

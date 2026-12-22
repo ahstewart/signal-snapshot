@@ -64,6 +64,8 @@ interface BuilderSettings {
   excludedWords?: string[];
   /** Real person ids left out completely, as if they had never been in the chat. */
   excludedPeople?: string[];
+  /** Real person id -> IANA zone, for people who live elsewhere: their hours and days are counted in it. */
+  personTimeZones?: Record<string, string>;
   /** Award key -> renamed title/description for this Wrapped. */
   awardOverrides?: Record<string, { title?: string; description?: string }>;
   /** Awards with their own story card (max 5). Unset: the default pick. */
@@ -73,6 +75,9 @@ interface BuilderSettings {
 }
 
 type AwardOverrides = NonNullable<BuilderSettings['awardOverrides']>;
+
+/** Every IANA zone the browser knows, for people who live elsewhere. */
+const TIME_ZONES: string[] = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
 
 /**
  * The owner's own award names: src/local/award-names.json ({ awardKey: { title, description } }), gitignored
@@ -156,7 +161,21 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
   const excludedPeople = useMemo(() => (excludedKey ? excludedKey.split(',') : []), [excludedKey]);
   const toggleExcluded = (id: string, exclude: boolean) =>
     set('excludedPeople', exclude ? [...excludedPeople, id] : excludedPeople.filter((x) => x !== id));
-  const scope: Filters = useMemo(() => ({ ...filters, conversationIds }), [filters, conversationIds]);
+  const zonesKey = JSON.stringify(
+    Object.entries(settings.personTimeZones ?? {})
+      .filter(([, z]) => z && z !== filters.timeZone)
+      .sort(),
+  );
+  const scope: Filters = useMemo(() => {
+    const own = Object.fromEntries(JSON.parse(zonesKey) as [string, string][]);
+    return { ...filters, conversationIds, ...(Object.keys(own).length ? { personTimeZones: own } : {}) };
+  }, [filters, conversationIds, zonesKey]);
+  const setPersonZone = (id: string, zone: string | null) => {
+    const next = { ...(settings.personTimeZones ?? {}) };
+    if (zone && zone !== filters.timeZone) next[id] = zone;
+    else delete next[id];
+    set('personTimeZones', next);
+  };
   const defaultTitle = useMemo(() => {
     const names = conversations.filter((c) => conversationIds.includes(c.id)).map((c) => c.name);
     return `${names[0] ?? 'Our chat'} Wrapped${periodLabel === 'All time' ? '' : ` ${periodLabel}`}`;
@@ -361,7 +380,7 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
           renderInput={(params) => <TextField {...params} label="Conversations" placeholder="Pick one or more chats" />}
         />
         <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-          Period: <b>{periodLabel}</b> (change it with the Period picker above). Times in {filters.timeZone}.
+          Period: <b>{periodLabel}</b> (change it with the Period picker above). Times in {filters.timeZone}, except for anyone given their own time zone under People.
         </Typography>
         <Grid container spacing={2} sx={{ mt: 1 }}>
           <Grid item xs={12} md={6}>
@@ -407,6 +426,16 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
                             placeholder={u.name}
                             value={settings.nameOverrides[u.id] ?? ''}
                             onChange={(e) => set('nameOverrides', { ...settings.nameOverrides, [u.id]: e.target.value })}
+                          />
+                          <Autocomplete
+                            size="small"
+                            sx={{ mt: 1.5 }}
+                            options={TIME_ZONES}
+                            value={settings.personTimeZones?.[u.id] ?? null}
+                            onChange={(_, zone) => setPersonZone(u.id, zone)}
+                            renderInput={(params) => (
+                              <TextField {...params} label="Their time zone" placeholder={filters.timeZone} helperText={settings.personTimeZones?.[u.id] ? undefined : `Same as the Wrapped (${filters.timeZone})`} />
+                            )}
                           />
                           <Button size="small" sx={{ mt: 0.5, textTransform: 'none' }} onClick={() => promptPack(u)}>
                             Download their messages (.txt)

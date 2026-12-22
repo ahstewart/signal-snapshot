@@ -4,6 +4,18 @@ export const fmtNum = (n: number) => n.toLocaleString();
 
 export const fmtHour = (h: number) => `${((h + 11) % 12) + 1} ${h >= 12 ? 'PM' : 'AM'}`;
 
+/** "Pacific Time" for America/Los_Angeles; the IANA name when the browser has no better one. */
+export function zoneName(zone: string): string {
+  try {
+    const name = new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'longGeneric' })
+      .formatToParts(Date.UTC(2026, 0, 1))
+      .find((p) => p.type === 'timeZoneName')?.value;
+    return name && !name.startsWith('GMT') ? name : zone;
+  } catch {
+    return zone;
+  }
+}
+
 export function fmtRange(meta: SnapshotBundle['meta']): string {
   const opts: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric', timeZone: meta.timeZone };
   const a = meta.startMs != null ? new Date(meta.startMs).toLocaleDateString(undefined, opts) : null;

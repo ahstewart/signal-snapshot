@@ -38,6 +38,17 @@ const bundleWith = (opts: { featuredAwards?: string[]; customAwards?: { id: stri
   buildSnapshot(engine.db, { filters, title: 'Units Wrapped', ...opts }).bundle;
 
 describe('Wrapped story', () => {
+  it('says which time zone the time-of-day cards use, naming anyone counted in their own', () => {
+    const built = bundleWith();
+    const b = { ...built, meta: { ...built.meta, timeZone: 'America/Los_Angeles' } };
+    expect(buildStoryCards(b).find((c) => c.key === 'hour')?.note).toBe('Times are in Pacific Time.');
+    const [first, second] = b.people;
+    const own = { ...b, meta: { ...b.meta, personTimeZones: { [first.id]: 'America/New_York' } } };
+    expect(buildStoryCards(own).find((c) => c.key === 'hour')?.note).toBe(`Times are in Pacific Time. ${first.name}'s are in Eastern Time.`);
+    expect(buildPersonalCards(own, first.id).find((c) => c.key === 'me-time')?.note).toBe('Times are in Eastern Time.');
+    expect(buildPersonalCards(own, second.id).find((c) => c.key === 'me-time')?.note).toBe('Times are in Pacific Time.');
+  });
+
   it('opens with a welcome for the year and the chat', () => {
     const intro = buildStoryCards(bundleWith())[0];
     expect(intro.big).toBe('Welcome to your 2026 Signal Snapshot');
@@ -77,11 +88,11 @@ describe('Wrapped story', () => {
     expect(funniest).toBeGreaterThan(rankIntro);
     expect(awardIntro).toBeGreaterThan(lastRank);
     expect(firstAward).toBe(awardIntro + 1);
-    expect(cards[rankIntro]).toMatchObject({ big: 'The rankings', lines: [] });
+    expect(cards[rankIntro]).toMatchObject({ big: 'Some rankings', lines: [] });
     expect(cards[awardIntro]).toMatchObject({ label: 'Next up', big: 'Some awards', lines: [], note: expect.stringMatching(/Every other award/) });
     expect(cards[funniest].lines.length).toBeLessThanOrEqual(10);
-    expect(cards[funniest].note).toMatch(/😂/);
-    expect(cards[funniest].lines[0]).toMatch(/^#1  .+: [\d,]+ laughs \([\d.]+ per 100\)$/);
+    expect(cards[funniest]).toMatchObject({ note: expect.stringMatching(/😂/), noteFirst: true });
+    expect(cards[funniest].lines[0]).toMatch(/^#1  .+: [\d,]+ laughs \(\d+\.\d per laughed-at message\)$/);
     expect(cards.filter((c) => c.key.startsWith('award-')).map((c) => c.key)).toEqual(['award-most_messages_sent', 'award-most_reactions_received']);
   });
 

@@ -40,6 +40,22 @@ beforeAll(async () => {
 });
 
 describe('buildSnapshot', () => {
+  it('counts a person with their own time zone in it, keyed by pseudonymous id', () => {
+    const own = { ...filters, personTimeZones: { [ACI.ann]: 'America/New_York', [ACI.me]: 'UTC' } };
+    const { bundle } = buildSnapshot(engine.db, { filters: own, title: 't' });
+    // Ann's 09:00 UTC message on Sunday 1 March is 04:00 in New York (UTC-5 before DST).
+    expect(bundle.cube.hourWeekday.p1[4]).toBe(1);
+    expect(bundle.cube.hourWeekday.p1[9]).toBe(0);
+    expect(bundle.analytics.message_counts.by_hour['04']).toBe(1);
+    // Only real differences from the Wrapped's zone are kept.
+    expect(bundle.meta.personTimeZones).toEqual({ p1: 'America/New_York' });
+    expect(JSON.stringify(bundle)).not.toContain(ACI.ann);
+
+    const plain = buildSnapshot(engine.db, { filters, title: 't' }).bundle;
+    expect(plain.cube.hourWeekday.p1[9]).toBe(1);
+    expect(plain.meta.personTimeZones).toBeUndefined();
+  });
+
   it('contains aggregates with pseudonymous ids only', () => {
     const { bundle, realIdByPersonId } = buildSnapshot(engine.db, { filters, title: 'Wrapped 2026' });
     expect(bundle.people.map((p) => [p.id, p.name, p.messages])).toEqual([

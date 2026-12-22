@@ -3,7 +3,8 @@
  * {conversationIds, startMs/endMs, timeZone}. All SQL uses bound parameters.
  *
  * Time-zone bucketing uses the SQL functions registered by registerTimeFunctions():
- *   local_day(ms, tz) -> 'YYYY-MM-DD', local_hour(ms, tz) -> 0..23, local_dow(ms, tz) -> 0 (Sun)..6
+ *   local_day(ms, zoneSpec(f), author_id) -> 'YYYY-MM-DD', local_hour(…) -> 0..23, local_dow(…) -> 0 (Sun)..6,
+ *   in the author's own zone when they have one (Filters.personTimeZones), else in f.timeZone
  */
 import type { Database, SqlValue } from 'sql.js';
 import { emojiKey, mergeEmojiCounts } from './emoji';
@@ -22,10 +23,30 @@ import type {
   User,
 } from './types';
 
+/**
+ * The zone argument of the local_* functions: the filters' IANA zone, or, when some people have their
+ * own (Filters.personTimeZones), JSON {"d": default zone, "p": {personId: zone}}, so that
+ * local_hour(ms, spec, author_id) buckets each person's messages in their own zone.
+ */
+export function zoneSpec(f: Filters): string {
+  const p = Object.fromEntries(Object.entries(f.personTimeZones ?? {}).filter(([, z]) => z && z !== f.timeZone));
+  return Object.keys(p).length ? JSON.stringify({ d: f.timeZone, p }) : f.timeZone;
+}
+
+const parsedSpecs = new Map<string, { d: string; p: Record<string, string> }>();
+function zoneFor(spec: string, who?: string | null): string {
+  if (!spec.startsWith('{')) return spec;
+  let z = parsedSpecs.get(spec);
+  if (!z) parsedSpecs.set(spec, (z = JSON.parse(spec) as { d: string; p: Record<string, string> }));
+  return (who != null && z.p[who]) || z.d;
+}
+
 export function registerTimeFunctions(db: Database) {
-  db.create_function('local_day', (ms: number, zone: string) => tz(zone).day(ms));
-  db.create_function('local_hour', (ms: number, zone: string) => tz(zone).hour(ms));
-  db.create_function('local_dow', (ms: number, zone: string) => tz(zone).weekday(ms));
+  // Always (ms, zone spec, author id): sql.js frees a function when the same name is registered again, so
+  // there is one version per name.
+  db.create_function('local_day', (ms: number, zone: string, who: string | null) => tz(zoneFor(zone, who)).day(ms));
+  db.create_function('local_hour', (ms: number, zone: string, who: string | null) => tz(zoneFor(zone, who)).hour(ms));
+  db.create_function('local_dow', (ms: number, zone: string, who: string | null) => tz(zoneFor(zone, who)).weekday(ms));
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -183,8 +204,11 @@ function emotionRankings(reactions: ReactionRow[], messagesByAuthor: Map<string,
       .sort((a, b) => b.score - a.score);
   };
 
-  /** Mostly laughs per laughed-at message (jokes that land hard), partly laughs per message, times the same volume weight. */
-  const funny = (emojis: string[]): EmotionUserData[] => {
+  /**
+   * The average number of these reactions on a person's messages that got at least one: how hard a joke
+   * lands, not how often. rate = score = that average; ties go to the bigger total. rawRate = per message sent.
+   */
+  const average = (emojis: string[]): EmotionUserData[] => {
     const keys = keysOf(emojis);
     const counts = new Map<string, { reacts: number; msgs: Set<string> }>();
     for (const r of reactions) {
@@ -198,11 +222,9 @@ function emotionRankings(reactions: ReactionRow[], messagesByAuthor: Map<string,
       .map(([id, { reacts, msgs }]) => {
         const rate = reacts / (msgs.size || 1);
         const total = messagesByAuthor.get(id) ?? 0;
-        const rawRate = total > 0 ? reacts / total : 0;
-        const score = Math.pow(rawRate, 1 / 3) * Math.pow(rate, 2 / 3) * Math.log10(Math.max(total, 1) + 1);
-        return { name: name(id), totalReacts: reacts, rate, score, rawRate };
+        return { name: name(id), totalReacts: reacts, rate, score: rate, rawRate: total > 0 ? reacts / total : 0 };
       })
-      .sort((a, b) => b.score - a.score);
+      .sort((a, b) => b.score - a.score || b.totalReacts - a.totalReacts || a.name.localeCompare(b.name));
   };
 
   /** Reactions given to other people per own message sent, with the same volume weight. */
@@ -220,9 +242,9 @@ function emotionRankings(reactions: ReactionRow[], messagesByAuthor: Map<string,
   };
 
   return {
-    funniestUsers: funny(EMOTIONS.laugh),
-    mostShockingUsers: received(EMOTIONS.shock),
-    mostLovedUsers: received(EMOTIONS.love),
+    funniestUsers: average(EMOTIONS.laugh),
+    mostShockingUsers: average(EMOTIONS.shock),
+    mostLovedUsers: average(EMOTIONS.love),
     mostDislikedUsers: received(EMOTIONS.dislike),
     mostRandyUsers: given(EMOTIONS.eggplant),
     mostThirstyUsers: received(EMOTIONS.eggplant),
@@ -335,11 +357,11 @@ function authorStats(db: Database, f: Filters): AuthorStats[] {
             SUM(m.edited) AS edits,
             SUM(m.body_length > 0) AS textN,
             AVG(CASE WHEN m.body_length > 0 THEN m.body_length END) AS avgLen,
-            SUM(local_hour(m.sent_at, ?) < 5) AS night,
-            SUM(local_hour(m.sent_at, ?) BETWEEN 5 AND 8) AS early
+            SUM(local_hour(m.sent_at, ?, m.author_id) < 5) AS night,
+            SUM(local_hour(m.sent_at, ?, m.author_id) BETWEEN 5 AND 8) AS early
      FROM message m WHERE ${s.sql}
      GROUP BY m.author_id`,
-    [f.timeZone, f.timeZone, ...s.params],
+    [zoneSpec(f), zoneSpec(f), ...s.params],
   );
 }
 
@@ -535,8 +557,8 @@ function messageRecordAwards(db: Database, f: Filters, minMsgs: number, set: (ke
     'weekend_warrior',
     all<{ id: string; n: number; wk: number }>(
       db,
-      `SELECT m.author_id AS id, COUNT(*) AS n, SUM(local_dow(m.sent_at, ?) IN (0, 6)) AS wk FROM message m WHERE ${s.sql} GROUP BY m.author_id`,
-      [f.timeZone, ...s.params],
+      `SELECT m.author_id AS id, COUNT(*) AS n, SUM(local_dow(m.sent_at, ?, m.author_id) IN (0, 6)) AS wk FROM message m WHERE ${s.sql} GROUP BY m.author_id`,
+      [zoneSpec(f), ...s.params],
     )
       .filter((r) => r.n >= minMsgs)
       .map((r) => [r.id, round((r.wk * 100) / r.n, 1)] as [string, number]),
@@ -559,8 +581,8 @@ function habitAwards(
   // Presence: days with a message, and the longest run of active chat days someone sat out.
   const dayRows = all<{ id: string; d: string }>(
     db,
-    `SELECT DISTINCT m.author_id AS id, local_day(m.sent_at, ?) AS d FROM message m WHERE ${s.sql} ORDER BY d`,
-    [f.timeZone, ...s.params],
+    `SELECT DISTINCT m.author_id AS id, local_day(m.sent_at, ?, m.author_id) AS d FROM message m WHERE ${s.sql} ORDER BY d`,
+    [zoneSpec(f), ...s.params],
   );
   const chatDays = [...new Set(dayRows.map((r) => r.d))].sort();
   const dayIdx = new Map(chatDays.map((d, i) => [d, i]));
@@ -692,9 +714,9 @@ function habitAwards(
     all<{ id: string; n: number; work: number }>(
       db,
       `SELECT m.author_id AS id, COUNT(*) AS n,
-              SUM(local_dow(m.sent_at, ?) BETWEEN 1 AND 5 AND local_hour(m.sent_at, ?) BETWEEN 9 AND 16) AS work
+              SUM(local_dow(m.sent_at, ?, m.author_id) BETWEEN 1 AND 5 AND local_hour(m.sent_at, ?, m.author_id) BETWEEN 9 AND 16) AS work
        FROM message m WHERE ${s.sql} GROUP BY m.author_id`,
-      [f.timeZone, f.timeZone, ...s.params],
+      [zoneSpec(f), zoneSpec(f), ...s.params],
     )
       .filter((r) => r.n >= minMsgs)
       .map((r) => [r.id, round((r.work * 100) / r.n, 1)] as [string, number]),
@@ -737,11 +759,11 @@ function pointsAward(
   if (perMessage) {
     const s = messageScope(f);
     const stmt = db.prepare(
-      `SELECT m.author_id, m.body, local_hour(m.sent_at, ?), local_dow(m.sent_at, ?) FROM message m
+      `SELECT m.author_id, m.body, local_hour(m.sent_at, ?, m.author_id), local_dow(m.sent_at, ?, m.author_id) FROM message m
        WHERE ${s.sql} AND m.author_id IS NOT NULL AND m.kind != 'deleted'`,
     );
     try {
-      stmt.bind([f.timeZone, f.timeZone, ...s.params]);
+      stmt.bind([zoneSpec(f), zoneSpec(f), ...s.params]);
       while (stmt.step()) {
         const [id, body, hour, dow] = stmt.get() as [string, string | null, number, number];
         const text = (body ?? '').replace(URL_RE, ' ');
@@ -988,16 +1010,16 @@ export function computeAnalytics(db: Database, f: Filters, opts: { customAwards?
   const byDay: Record<string, number> = {};
   for (const r of all<{ d: string; n: number }>(
     db,
-    `SELECT local_day(m.sent_at, ?) AS d, COUNT(*) AS n FROM message m WHERE ${s.sql} GROUP BY d ORDER BY d`,
-    [f.timeZone, ...s.params],
+    `SELECT local_day(m.sent_at, ?, m.author_id) AS d, COUNT(*) AS n FROM message m WHERE ${s.sql} GROUP BY d ORDER BY d`,
+    [zoneSpec(f), ...s.params],
   )) {
     byDay[r.d] = r.n;
   }
   const byHour: Record<string, number> = {};
   for (const r of all<{ h: number; n: number }>(
     db,
-    `SELECT local_hour(m.sent_at, ?) AS h, COUNT(*) AS n FROM message m WHERE ${s.sql} GROUP BY h ORDER BY h`,
-    [f.timeZone, ...s.params],
+    `SELECT local_hour(m.sent_at, ?, m.author_id) AS h, COUNT(*) AS n FROM message m WHERE ${s.sql} GROUP BY h ORDER BY h`,
+    [zoneSpec(f), ...s.params],
   )) {
     byHour[String(r.h).padStart(2, '0')] = r.n;
   }
@@ -1091,8 +1113,8 @@ export function computeIndividualStats(db: Database, userId: string, f: Filters)
   );
   const dow = all<{ d: number; n: number }>(
     db,
-    `SELECT local_dow(m.sent_at, ?) AS d, COUNT(*) AS n FROM message m WHERE ${s.sql} AND m.author_id = ? GROUP BY d ORDER BY n DESC, d LIMIT 1`,
-    [f.timeZone, ...s.params, userId],
+    `SELECT local_dow(m.sent_at, ?, m.author_id) AS d, COUNT(*) AS n FROM message m WHERE ${s.sql} AND m.author_id = ? GROUP BY d ORDER BY n DESC, d LIMIT 1`,
+    [zoneSpec(f), ...s.params, userId],
   )[0];
 
   const given = all<{ target: string; emoji: string }>(
@@ -1168,13 +1190,13 @@ export function computeDirectChatStats(db: Database, conversationId: string, f: 
   )!;
   const dow = one<{ d: number }>(
     db,
-    `SELECT local_dow(m.sent_at, ?) AS d FROM message m WHERE ${s.sql} GROUP BY d ORDER BY COUNT(*) DESC, d LIMIT 1`,
-    [f.timeZone, ...s.params],
+    `SELECT local_dow(m.sent_at, ?, m.author_id) AS d FROM message m WHERE ${s.sql} GROUP BY d ORDER BY COUNT(*) DESC, d LIMIT 1`,
+    [zoneSpec(f), ...s.params],
   );
   const hour = one<{ h: number }>(
     db,
-    `SELECT local_hour(m.sent_at, ?) AS h FROM message m WHERE ${s.sql} GROUP BY h ORDER BY COUNT(*) DESC, h LIMIT 1`,
-    [f.timeZone, ...s.params],
+    `SELECT local_hour(m.sent_at, ?, m.author_id) AS h FROM message m WHERE ${s.sql} GROUP BY h ORDER BY COUNT(*) DESC, h LIMIT 1`,
+    [zoneSpec(f), ...s.params],
   );
   const members = all<{ id: string }>(db, `SELECT person_id AS id FROM conversation_member WHERE conversation_id = ?`, [conversationId]);
   const sent = new Map(

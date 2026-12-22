@@ -4,7 +4,7 @@
  */
 import type { Database, SqlValue } from 'sql.js';
 import { mergeEmojiCounts } from '../emoji';
-import { computeAnalytics, computeIndividualStats, messageScope } from '../metrics';
+import { computeAnalytics, computeIndividualStats, messageScope, zoneSpec } from '../metrics';
 import { all, placeholders } from '../sql';
 import { signatureWords, tokenize } from '../words';
 import type { CustomAwardDef, Filters, IndividualStatsData } from '../types';
@@ -126,6 +126,11 @@ function build(db: Database, opts: SnapshotOptions): BuiltSnapshot {
     if (pid.has(real) && text.trim()) blurbs[pid.get(real)!] = text.trim();
   }
 
+  const personTimeZones: Record<string, string> = {};
+  for (const [real, zone] of Object.entries(f.personTimeZones ?? {})) {
+    if (pid.has(real) && zone && zone !== f.timeZone) personTimeZones[pid.get(real)!] = zone;
+  }
+
   const conversations = all<{ id: string; name: string; members: number }>(
     db,
     `SELECT c.id, c.name, (SELECT COUNT(*) FROM conversation_member cm WHERE cm.conversation_id = c.id) AS members
@@ -142,6 +147,7 @@ function build(db: Database, opts: SnapshotOptions): BuiltSnapshot {
       startMs: f.startMs ?? null,
       endMs: f.endMs ?? null,
       timeZone: f.timeZone,
+      ...(Object.keys(personTimeZones).length ? { personTimeZones } : {}),
       createdAt: Date.now(),
       conversations: conversations.map((c) => ({ id: cid.get(c.id) ?? c.id, name: c.name, memberCount: c.members })),
       featuredAwards: featuredAwards(analytics.awards, opts.featuredAwards),
@@ -160,9 +166,9 @@ function buildCube(db: Database, f: Filters, index: Map<string, number>, pid: Ma
   const s = messageScope(f);
   const rows = all<{ author: string; d: string; dh: number; n: number }>(
     db,
-    `SELECT m.author_id AS author, local_day(m.sent_at, ?) AS d, local_dow(m.sent_at, ?) * 24 + local_hour(m.sent_at, ?) AS dh, COUNT(*) AS n
+    `SELECT m.author_id AS author, local_day(m.sent_at, ?, m.author_id) AS d, local_dow(m.sent_at, ?, m.author_id) * 24 + local_hour(m.sent_at, ?, m.author_id) AS dh, COUNT(*) AS n
      FROM message m WHERE ${s.sql} GROUP BY author, d, dh`,
-    [f.timeZone, f.timeZone, f.timeZone, ...s.params],
+    [zoneSpec(f), zoneSpec(f), zoneSpec(f), ...s.params],
   );
   const days = [...new Set(rows.map((r) => r.d))].sort();
   const dayIndex = new Map(days.map((d, i) => [d, i]));

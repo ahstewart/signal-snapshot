@@ -67,6 +67,8 @@ export interface SnapshotBundle {
     startMs: number | null;
     endMs: number | null;
     timeZone: string;
+    /** People whose hours and days were counted in their own zone: personId -> IANA zone. */
+    personTimeZones?: Record<string, string>;
     createdAt: number;
     conversations: { id: string; name: string; memberCount: number }[];
     /** Award keys that get their own story card (max 5). Absent in older bundles: use the default. */

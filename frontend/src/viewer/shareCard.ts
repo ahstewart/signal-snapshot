@@ -288,29 +288,23 @@ export function renderCard(card: StoryCard, index: number, title: string, image?
     gap(8);
     blocks.push(textBlock(ctx, layout.caption, `500 56px ${FONT}`, 56, INNER, PAD, 0.92));
   }
-  const panel = panelBlock(ctx, layout.items, layout.sections, compact);
-  if (panel) {
-    gap(56);
-    blocks.push(panel);
-  }
-  if (card.quote) {
-    gap(48);
-    blocks.push(textBlock(ctx, `“${card.quote}”`, `800 66px ${FONT}`, 66, INNER, PAD, 1, 1.25));
-  }
-  if (card.note) {
-    const note = textBlock(ctx, card.note, `400 36px ${FONT}`, 36, INNER - 60, PAD + 60, 0.92, 1.4);
-    gap(56);
-    blocks.push({
-      h: 32 + note.h,
+  // The card's explanation, with an "i" in a circle like the screen's info icon. At the bottom it sits
+  // under a rule; with noteFirst it comes right after the title.
+  const noteBlock = (rule: boolean): Block => {
+    const note = textBlock(ctx, card.note!, `400 36px ${FONT}`, 36, INNER - 60, PAD + 60, 0.92, 1.4);
+    const top = rule ? 32 : 0;
+    return {
+      h: top + note.h,
       draw: (y) => {
-        ctx.save();
-        ctx.shadowColor = 'transparent';
-        ctx.fillStyle = 'rgba(255,255,255,0.35)';
-        ctx.fillRect(PAD, y, INNER, 2);
-        ctx.restore();
-        // An "i" in a circle, like the screen's info icon.
+        if (rule) {
+          ctx.save();
+          ctx.shadowColor = 'transparent';
+          ctx.fillStyle = 'rgba(255,255,255,0.35)';
+          ctx.fillRect(PAD, y, INNER, 2);
+          ctx.restore();
+        }
         const cx = PAD + 20;
-        const cy = y + 32 + 25;
+        const cy = y + top + 25;
         ctx.save();
         ctx.globalAlpha = 0.85;
         ctx.strokeStyle = '#fff';
@@ -323,9 +317,26 @@ export function renderCard(card: StoryCard, index: number, title: string, image?
         ctx.textBaseline = 'middle';
         ctx.fillText('i', cx, cy + 1);
         ctx.restore();
-        note.draw(y + 32);
+        note.draw(y + top);
       },
-    });
+    };
+  };
+  if (card.note && card.noteFirst) {
+    gap(32);
+    blocks.push(noteBlock(false));
+  }
+  const panel = panelBlock(ctx, layout.items, layout.sections, compact);
+  if (panel) {
+    gap(56);
+    blocks.push(panel);
+  }
+  if (card.quote) {
+    gap(48);
+    blocks.push(textBlock(ctx, `“${card.quote}”`, `800 66px ${FONT}`, 66, INNER, PAD, 1, 1.25));
+  }
+  if (card.note && !card.noteFirst) {
+    gap(56);
+    blocks.push(noteBlock(true));
   }
 
   // Lay out first, then centre the block vertically (keeping clear of the title).
