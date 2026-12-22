@@ -515,6 +515,16 @@ export function buildPersonalCards(bundle: SnapshotBundle, personId: string): St
   if (persona?.unit) {
     out.push({ key: 'me-unit', label: 'Your spirit unit', picture: portrait(persona.unit), big: persona.unit.name, lines: [persona.unit.blurb] });
   }
+  if (persona?.bodyPart) {
+    out.push({
+      key: 'me-bodypart',
+      label: 'Your body part',
+      picture: portrait(persona.bodyPart),
+      big: persona.bodyPart.name,
+      lines: persona.bodyPart.blurb ? [persona.bodyPart.blurb] : [],
+      note: 'If the group chat were one body.',
+    });
+  }
   if (persona?.animal) {
     out.push({ key: 'me-animal', label: 'Your animal doppelgänger', picture: portrait(persona.animal), big: persona.animal.name, lines: [persona.animal.blurb] });
   }

@@ -68,13 +68,17 @@ const PickEditor: React.FC<{
         })}
       </TextField>
     </Stack>
-    <TextField
-      size="small"
-      label="Name"
-      value={override?.name ?? pick.name}
-      placeholder={catalog.find((e) => e.id === pick.id)?.name}
-      onChange={(e) => onChange({ ...override, name: e.target.value })}
-    />
+    <Stack direction="row" spacing={1}>
+      <TextField
+        size="small"
+        fullWidth
+        label="Name"
+        value={override?.name ?? pick.name}
+        placeholder={catalog.find((e) => e.id === pick.id)?.name}
+        onChange={(e) => onChange({ ...override, name: e.target.value })}
+      />
+      <TextField size="small" label="Emoji" value={override?.emoji ?? pick.emoji} onChange={(e) => onChange({ ...override, emoji: e.target.value })} sx={{ width: 90, flexShrink: 0 }} />
+    </Stack>
     <TextField size="small" multiline minRows={2} label="Why" value={override?.blurb ?? pick.blurb} onChange={(e) => onChange({ ...override, blurb: e.target.value })} />
     <Stack direction="row" spacing={1}>
       <Button size="small" component="label" sx={{ textTransform: 'none' }}>
@@ -101,6 +105,35 @@ const PickEditor: React.FC<{
         </Button>
       )}
     </Stack>
+  </Stack>
+);
+
+/** Body parts have no catalog: the creator (or the local personality script) writes them. */
+const BodyPartEditor: React.FC<{ person: string; pick?: PersonaPick; override: PickOverride | undefined; onChange: (next: PickOverride) => void }> = ({
+  person,
+  pick,
+  override,
+  onChange,
+}) => (
+  <Stack spacing={1}>
+    <Stack direction="row" spacing={1.5} alignItems="center">
+      {pick ? <Thumb pick={pick} /> : null}
+      <Typography variant="body2" color="text.secondary">
+        Body part: if the group chat were one body, which part is {person}? Leave empty for none.
+      </Typography>
+    </Stack>
+    <Stack direction="row" spacing={1}>
+      <TextField
+        size="small"
+        fullWidth
+        label="Body part"
+        value={override?.name ?? ''}
+        onChange={(e) => onChange({ ...override, name: e.target.value })}
+        inputProps={{ 'aria-label': `Body part for ${person}` }}
+      />
+      <TextField size="small" label="Emoji" placeholder="🦴" value={override?.emoji ?? ''} onChange={(e) => onChange({ ...override, emoji: e.target.value })} sx={{ width: 90, flexShrink: 0 }} />
+    </Stack>
+    <TextField size="small" multiline minRows={2} label="Why" value={override?.blurb ?? ''} onChange={(e) => onChange({ ...override, blurb: e.target.value })} />
   </Stack>
 );
 
@@ -137,12 +170,15 @@ const PersonaEditor: React.FC<{
           <Box key={p.id} data-testid="persona-row">
             <Typography sx={{ fontWeight: 800, mb: 1 }}>{p.name}</Typography>
             <Grid container spacing={2}>
-              <Grid item xs={12} md={4}>
+              <Grid item xs={12} md={3}>
                 {persona.unit && (
                   <PickEditor label="Spirit unit" person={p.name} catalog={UNITS} pick={persona.unit} override={ov.unit} holders={unitHolders} onChange={(unit) => update({ unit })} onError={onError} />
                 )}
               </Grid>
-              <Grid item xs={12} md={4}>
+              <Grid item xs={12} md={3}>
+                <BodyPartEditor person={p.name} pick={persona.bodyPart} override={ov.bodyPart} onChange={(bodyPart) => update({ bodyPart })} />
+              </Grid>
+              <Grid item xs={12} md={3}>
                 {persona.animal && (
                   <PickEditor
                     label="Animal doppelgänger"
@@ -156,7 +192,7 @@ const PersonaEditor: React.FC<{
                   />
                 )}
               </Grid>
-              <Grid item xs={12} md={4}>
+              <Grid item xs={12} md={3}>
                 <TextField
                   fullWidth
                   multiline

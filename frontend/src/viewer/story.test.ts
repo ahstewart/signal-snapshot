@@ -108,6 +108,22 @@ describe('Personal cards', () => {
   };
   const broken = /undefined|NaN|Infinity|null|\{\w+\}/;
 
+  it('adds a body part and custom emoji only where the creator wrote them', () => {
+    const b = withPersonas({
+      overrides: { p1: { unit: { name: 'A unit of static', emoji: '📻', blurb: 'Hums.' }, bodyPart: { name: 'The ear', emoji: '👂', blurb: 'Listens.' } } },
+    });
+    expect(b.personas.p1.unit).toMatchObject({ name: 'A unit of static', emoji: '📻', blurb: 'Hums.' });
+    expect(b.personas.p1.bodyPart).toMatchObject({ name: 'The ear', emoji: '👂', blurb: 'Listens.' });
+    expect(b.personas.p2.bodyPart).toBeUndefined();
+    const keys = buildPersonalCards(b, 'p1').map((c) => c.key);
+    expect(keys.indexOf('me-bodypart')).toBe(keys.indexOf('me-unit') + 1);
+    expect(keys.indexOf('me-animal')).toBe(keys.indexOf('me-bodypart') + 1);
+    expect(buildPersonalCards(b, 'p1').find((c) => c.key === 'me-bodypart')).toMatchObject({ label: 'Your body part', big: 'The ear', lines: ['Listens.'] });
+    expect(buildPersonalCards(b, 'p2').some((c) => c.key === 'me-bodypart')).toBe(false);
+    // An empty name means no body part.
+    expect(withPersonas({ overrides: { p1: { bodyPart: { name: '  ', blurb: 'x' } } } }).personas.p1.bodyPart).toBeUndefined();
+  });
+
   it('gives everyone a different unit, animal and line of wisdom, explained by name', () => {
     const b = withPersonas();
     const ps = b.people.map((p) => ({ p, x: b.personas[p.id] }));

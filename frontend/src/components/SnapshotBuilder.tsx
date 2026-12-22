@@ -25,7 +25,7 @@ import type { BuiltSnapshot, SnapshotOptions } from '../core/snapshot/build';
 import { encodeSnapshotFile, encryptSnapshot, newSnapshotId } from '../core/snapshot/codec';
 import type { Award, Conversation, CustomAwardDef, Filters, User } from '../core/types';
 import { SnapshotView } from '../viewer/SnapshotViewer';
-import { assignPersonas, type PersonaOverride } from './personas';
+import { assignPersonas, type PersonaOverride, type PickOverride } from './personas';
 import { snapshotYear } from '../viewer/storyCards';
 import type { SnapshotBundle } from '../core/snapshot/types';
 import PersonaEditor from './PersonaEditor';
@@ -260,21 +260,48 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
 
   const importSettings = async (file: File) => {
     try {
-      const raw = JSON.parse(await file.text());
-      const blurbs = { ...(raw.blurbs ?? {}) };
-      // Convenience: {"blurbsByName": {"Ann": "..."}} maps onto people by (overridden) name.
-      for (const [name, text] of Object.entries<string>(raw.blurbsByName ?? {})) {
-        const match = people.find((p) => [p.name, settings.nameOverrides[p.id]].some((n) => n?.toLowerCase() === name.toLowerCase()));
+      // blurbsByName and personasByName (e.g. from `npm run personality`) map onto people by (overridden) name.
+      const { blurbsByName, personasByName, ...raw } = JSON.parse(await file.text());
+      const byName = (name: string) => people.find((p) => [p.name, settings.nameOverrides[p.id]].some((n) => n?.toLowerCase() === name.toLowerCase()));
+      const unmatched = new Set<string>();
+      const blurbs = { ...(raw.blurbs ?? settings.blurbs) };
+      for (const [name, text] of Object.entries<string>(blurbsByName ?? {})) {
+        const match = byName(name);
         if (match) blurbs[match.id] = text;
+        else unmatched.add(name);
       }
+      const basePersonas = raw.personas ?? settings.personas ?? { enabled: false, overrides: {} };
+      const overrides: Record<string, PersonaOverride> = { ...basePersonas.overrides };
+      for (const [name, v] of Object.entries<{ unit?: PickOverride; bodyPart?: PickOverride; animal?: PickOverride; wisdom?: string }>(personasByName ?? {})) {
+        const match = byName(name);
+        if (!match) {
+          unmatched.add(name);
+          continue;
+        }
+        const prev = overrides[match.id] ?? {};
+        overrides[match.id] = {
+          ...prev,
+          ...(v.unit ? { unit: { ...prev.unit, ...v.unit } } : {}),
+          ...(v.bodyPart ? { bodyPart: { ...prev.bodyPart, ...v.bodyPart } } : {}),
+          ...(v.animal ? { animal: { ...prev.animal, ...v.animal } } : {}),
+          ...(v.wisdom ? { wisdom: v.wisdom } : {}),
+        };
+      }
+      const personas = personasByName ? { ...basePersonas, enabled: true, overrides } : raw.personas;
       setSettings((s) => ({
         ...s,
         ...raw,
         version: 1,
         blurbs,
+        ...(personas ? { personas } : {}),
         customAwards: withLocalCustomAwards(raw.customAwards ?? s.customAwards),
         awardOverrides: { ...LOCAL_AWARD_NAMES, ...(raw.awardOverrides ?? s.awardOverrides) },
       }));
+      if (unmatched.size) {
+        setError(
+          `No one in the chosen chats is called ${[...unmatched].join(', ')}, so ${unmatched.size === 1 ? 'that entry was' : 'those entries were'} skipped. Pick the chat first, or rename people to match.`,
+        );
+      }
     } catch {
       setError("That settings file couldn't be read.");
     }

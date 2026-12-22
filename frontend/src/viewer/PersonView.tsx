@@ -13,7 +13,7 @@ import {
   ThumbUp as ThumbIcon,
   AutoAwesome as SparkleIcon,
 } from '@mui/icons-material';
-import type { PersonaPick, SnapshotBundle } from '../core/snapshot/types';
+import type { Persona, PersonaPick, SnapshotBundle } from '../core/snapshot/types';
 import { awardAmount } from '../utils/awardText';
 import { fmtHour, fmtNum, GRADIENTS } from './format';
 import { badgesFor, ordinalBadge, perDay, periodDays, talksMostWith } from './insights';
@@ -60,6 +60,13 @@ const PersonaCard: React.FC<{ kind: string; pick: PersonaPick }> = ({ kind, pick
 );
 
 /** One person's page in a snapshot. */
+/** "Spirit unit, animal and wisdom", naming only the parts this person has. */
+const personaTitle = (p: Persona) => {
+  const parts = [p.unit && 'Spirit unit', p.bodyPart && 'body part', p.animal && 'animal', p.wisdom && 'wisdom'].filter((x): x is string => !!x);
+  const text = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}` : parts[0] ?? '';
+  return text.charAt(0).toUpperCase() + text.slice(1);
+};
+
 const PersonView: React.FC<{ bundle: SnapshotBundle; personId: string }> = ({ bundle, personId }) => {
   const idx = bundle.people.findIndex((p) => p.id === personId);
   const person = bundle.people[idx];
@@ -242,10 +249,11 @@ const PersonView: React.FC<{ bundle: SnapshotBundle; personId: string }> = ({ bu
         </Section>
       )}
 
-      {persona && (persona.unit || persona.animal || persona.wisdom) && (
-        <Section title="Spirit unit, animal and wisdom" subtitle="Assigned on deeply scientific grounds" icon={<SparkleIcon fontSize="small" />} accent={ACCENT.persona}>
+      {persona && (persona.unit || persona.bodyPart || persona.animal || persona.wisdom) && (
+        <Section title={personaTitle(persona)} subtitle="Assigned on deeply scientific grounds" icon={<SparkleIcon fontSize="small" />} accent={ACCENT.persona}>
           <Tiles min={300} phoneCols={1}>
             {persona.unit && <PersonaCard kind="Spirit unit" pick={persona.unit} />}
+            {persona.bodyPart && <PersonaCard kind="Body part" pick={persona.bodyPart} />}
             {persona.animal && <PersonaCard kind="Animal doppelgänger" pick={persona.animal} />}
           </Tiles>
           {persona.wisdom && (

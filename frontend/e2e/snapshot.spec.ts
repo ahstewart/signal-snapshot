@@ -164,6 +164,41 @@ test('leaves an excluded person out of the Wrapped entirely', async ({ page }) =
   }
 });
 
+test('loads summaries, spirit units and body parts from a settings file by name', async ({ page }) => {
+  await openBuilder(page);
+  const name = (await page.getByTestId('person-row').first().locator('label').first().innerText()).trim();
+  // The shape `npm run personality` writes.
+  await page.locator('input[type=file][accept=".json"]').setInputFiles({
+    name: 'personality.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(
+      JSON.stringify({
+        blurbsByName: { [name]: 'Deadpan summary for the test.' },
+        personasByName: {
+          [name]: { unit: { name: 'A unit of static', emoji: '📻', blurb: 'Hums along.' }, bodyPart: { name: 'The ear', emoji: '👂', blurb: 'Listens to everything.' } },
+          'Nobody Here': { bodyPart: { name: 'The elbow' } },
+        },
+      }),
+    ),
+  });
+  await expect(page.getByText(/No one in the chosen chats is called Nobody Here/)).toBeVisible();
+  await expect(page.getByLabel(/Add spirit units/)).toBeChecked();
+  await page.getByRole('button', { name: /Show assignments|Refresh/ }).click();
+  await expect(page.getByLabel(`Body part for ${name}`)).toHaveValue('The ear');
+
+  await page.getByRole('button', { name: 'Preview' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByTestId('story')).toBeVisible({ timeout: 30_000 });
+  await dialog.getByRole('tab', { name: 'People' }).click();
+  await dialog.getByLabel('Person').click();
+  await page.getByRole('option', { name, exact: true }).click();
+  const view = dialog.getByTestId('person-view');
+  await expect(view.getByText('Deadpan summary for the test.')).toBeVisible();
+  await expect(view.getByText('Spirit unit, body part, animal and wisdom')).toBeVisible();
+  await expect(view.getByText('The ear')).toBeVisible();
+  await expect(view.getByText('A unit of static')).toBeVisible();
+});
+
 test('opens a downloaded .snapshot file', async ({ page }) => {
   await openBuilder(page);
   const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download .snapshot file' }).click()]);

@@ -52,6 +52,8 @@ export interface PersonaPick {
 /** The personal end of the story, shown to a viewer after they pick their own name. */
 export interface Persona {
   unit?: PersonaPick;
+  /** If the group chat were one body, which part this person is. Only when the creator wrote one. */
+  bodyPart?: PersonaPick;
   animal?: PersonaPick;
   wisdom?: string;
 }

@@ -600,6 +600,8 @@ export interface PickOverride {
   /** Catalog id to use instead of the automatic one. */
   pick?: string;
   name?: string;
+  /** Emoji to show instead of the catalog one. */
+  emoji?: string;
   blurb?: string;
   /** Uploaded picture (data:image/... URL). */
   image?: string;
@@ -607,12 +609,19 @@ export interface PickOverride {
 
 export interface PersonaOverride {
   unit?: PickOverride;
+  /** Written by the creator (or the local personality script); there's no catalog of body parts. */
+  bodyPart?: PickOverride;
   animal?: PickOverride;
   wisdom?: string;
 }
 
 
-/** Assign everyone a spirit unit, an animal and some wisdom. `overrides` is keyed by bundle person id (p1...). */
+const BODY_PART_COLORS: [string, string] = ['#b24592', '#f15f79'];
+
+/**
+ * Assign everyone a spirit unit, an animal and some wisdom, plus the body part the creator wrote, if any.
+ * `overrides` is keyed by bundle person id (p1...).
+ */
 export function assignPersonas(
   bundle: SnapshotBundle,
   opts: { seed?: number; overrides?: Record<string, PersonaOverride>; nextYear?: string } = {},
@@ -636,7 +645,7 @@ export function assignPersonas(
   const resolve = (f: PersonFeatures, placed: Placement, ov: PickOverride | undefined): PersonaPick => ({
     id: placed.entry.id,
     name: ov?.name?.trim() || placed.entry.name,
-    emoji: placed.entry.emoji,
+    emoji: ov?.emoji?.trim() || placed.entry.emoji,
     colors: placed.entry.colors,
     blurb: ov?.blurb?.trim() || placed.entry.blurb(f, placed.top),
     ...(isImageDataUrl(ov?.image) ? { image: ov!.image } : {}),
@@ -664,6 +673,17 @@ export function assignPersonas(
     const ov = overrides[f.id];
     out[f.id] = {
       unit: resolve(f, units.get(f.id)!, ov?.unit),
+      ...(ov?.bodyPart?.name?.trim()
+        ? {
+            bodyPart: {
+              name: ov.bodyPart.name.trim(),
+              emoji: ov.bodyPart.emoji?.trim() || '🦴',
+              colors: BODY_PART_COLORS,
+              blurb: ov.bodyPart.blurb?.trim() ?? '',
+              ...(isImageDataUrl(ov.bodyPart.image) ? { image: ov.bodyPart.image } : {}),
+            },
+          }
+        : {}),
       animal: resolve(f, animals.get(f.id)!, ov?.animal),
       // More people than lines: reuse the generic first line.
       wisdom: ov?.wisdom?.trim() || wisdom.get(f.id) || fillWisdom(WISDOM[0], f, next),
