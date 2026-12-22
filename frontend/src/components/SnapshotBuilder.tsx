@@ -91,12 +91,14 @@ const LOCAL_AWARD_NAMES: AwardOverrides =
   Object.values(import.meta.glob<{ default: AwardOverrides }>('../local/award-names.json', { eager: true }))[0]?.default ?? {};
 
 /**
- * More of the owner's defaults: src/local/wrapped-extras.json, { quizTitle?, duos?: [["Bonnie", "Clyde"], …] }.
+ * More of the owner's defaults: src/local/wrapped-extras.json,
+ * { quizTitle?, duos?: [["Bonnie", "Clyde"], …], disabledAwards?: ["award_key", …] }.
  * Each person gets the next duo, so their partner in crime reads "the Clyde to <name>'s Bonnie".
+ * disabledAwards start unticked (left out of the Wrapped); they can still be ticked back in.
  */
-const LOCAL_EXTRAS: { quizTitle?: string; duos?: [string, string][] } =
-  Object.values(import.meta.glob<{ default: { quizTitle?: string; duos?: [string, string][] } }>('../local/wrapped-extras.json', { eager: true }))[0]
-    ?.default ?? {};
+type LocalExtras = { quizTitle?: string; duos?: [string, string][]; disabledAwards?: string[] };
+const LOCAL_EXTRAS: LocalExtras =
+  Object.values(import.meta.glob<{ default: LocalExtras }>('../local/wrapped-extras.json', { eager: true }))[0]?.default ?? {};
 
 /**
  * The owner's own custom awards: src/local/custom-awards.json ([{ title, type, values, description?, suffix? }],
@@ -140,7 +142,7 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
     nameOverrides: {},
     blurbs: {},
     customAwards: LOCAL_CUSTOM_AWARDS.map((a) => ({ ...a })),
-    disabledAwards: [],
+    disabledAwards: LOCAL_EXTRAS.disabledAwards ?? [],
     includePopularMessages: false,
     excludedPopularMessages: [],
     includeSignatureWords: false,

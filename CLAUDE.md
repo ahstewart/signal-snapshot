@@ -105,7 +105,7 @@ or link to it (whoever owns it now controls those links).
   `award-names.json` (`{ awardKey: { title, description } }`), the starting `awardOverrides` for every
   Wrapped, and `custom-awards.json` (`[{ title, type, values }]`), the starting custom awards (keyword awards
   count whole-word uses in any case; `"type": "points"` awards have `rules` instead of `values`, see `PointRule` in
-  `core/types.ts`, and rank by points per 100 messages). `wrapped-extras.json` (`{ quizTitle, duos: [["Bonnie", "Clyde"], …] }`) sets the quiz score title and
+  `core/types.ts`, and rank by points per 100 messages). `wrapped-extras.json` (`{ quizTitle, duos: [["Bonnie", "Clyde"], …], disabledAwards: ["award_key", …] }`) sets which awards start unticked, the quiz score title and
   each person's partner-in-crime duo ("the Clyde to <name>'s Bonnie", one per person in order). Put group in-jokes there, never in tracked code. The deploy check also fails if any string from
   it shows up in the public build.
 - `/app/{summary,groupchats,oneonones,individual,snapshot}` is the live app. `snapshot` is the

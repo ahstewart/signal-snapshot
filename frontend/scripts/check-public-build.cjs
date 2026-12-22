@@ -18,7 +18,8 @@ const localDir = path.resolve(__dirname, '..', 'src', 'local');
 // A custom award's "type" ("keyword"…) is structure, not content, and the public engine uses the same words;
 // an "emoji" (🏆…) can appear in public code too. A points award's "rules" are scoring ingredients ("!", "❤️",
 // everyday words) that public code can contain; the award's title and description are still checked.
-const SKIP = new Set(['type', 'emoji', 'rules']);
+// "disabledAwards" are award keys (rage_quitter…), which the public engine defines.
+const SKIP = new Set(['type', 'emoji', 'rules', 'disabledAwards']);
 const strings = (v) =>
   typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => (SKIP.has(k) ? [] : strings(x))) : [];
 if (fs.existsSync(localDir)) {
