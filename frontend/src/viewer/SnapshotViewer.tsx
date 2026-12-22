@@ -39,7 +39,7 @@ export const SnapshotView: React.FC<{ bundle: SnapshotBundle; banner?: React.Rea
               {bundle.meta.title}
             </Typography>
             <Typography variant="caption" color="text.secondary" noWrap component="div">
-              {fmtRange(bundle.meta)}
+              {fmtRange(bundle.meta, bundle.cube.days)}
             </Typography>
           </Box>
           <Tabs value={view} onChange={(_e, v) => setView(v)} textColor="secondary" indicatorColor="secondary">

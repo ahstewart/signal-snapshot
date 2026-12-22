@@ -16,13 +16,28 @@ export function zoneName(zone: string): string {
   }
 }
 
-export function fmtRange(meta: SnapshotBundle['meta']): string {
-  const opts: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'short', day: 'numeric', timeZone: meta.timeZone };
-  const a = meta.startMs != null ? new Date(meta.startMs).toLocaleDateString(undefined, opts) : null;
-  const b = meta.endMs != null ? new Date(meta.endMs).toLocaleDateString(undefined, opts) : null;
-  if (a && b) return `${a} – ${b}`;
-  if (a) return `Since ${a}`;
-  if (b) return `Until ${b}`;
+/** The calendar day (YYYY-MM-DD) an instant falls on in a zone. */
+const dayIn = (ms: number, zone: string) =>
+  new Intl.DateTimeFormat('en-CA', { year: 'numeric', month: '2-digit', day: '2-digit', timeZone: zone }).format(ms);
+
+/**
+ * The Wrapped's period. With `days` (the days that have messages, sorted), each end is pulled in to the data, so a
+ * "2026" Wrapped made on December 20 says "Dec 20, 2026", not "Dec 31".
+ */
+export function fmtRange(meta: SnapshotBundle['meta'], days?: string[]): string {
+  let a = meta.startMs != null ? dayIn(meta.startMs, meta.timeZone) : null;
+  let b = meta.endMs != null ? dayIn(meta.endMs, meta.timeZone) : null;
+  if (days?.length) {
+    const first = days[0];
+    const last = days[days.length - 1];
+    a = a == null || first > a ? first : a;
+    b = b == null || last < b ? last : b;
+  }
+  const show = (d: string) =>
+    new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  if (a && b) return `${show(a)} – ${show(b)}`;
+  if (a) return `Since ${show(a)}`;
+  if (b) return `Until ${show(b)}`;
   return 'All time';
 }
 

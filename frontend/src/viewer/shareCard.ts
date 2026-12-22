@@ -1,4 +1,4 @@
-import { cardIcon, cardLayout, isCompact, type CardChart, type CardItem, type StoryCard, type TextRun } from './storyCards';
+import { cardLayout, isCompact, type CardChart, type CardItem, type StoryCard, type TextRun } from './storyCards';
 import { BLOBS, GRADIENTS } from './format';
 
 /**
@@ -197,8 +197,8 @@ function chartBlock(ctx: Ctx, chart: CardChart): Block {
   };
 }
 
-/** The card's background, as on screen: light shapes, a faint dot texture and its emoji, large and tilted. */
-function drawDecor(ctx: Ctx, card: StoryCard, index: number) {
+/** The card's background, as on screen: light shapes and a faint dot texture. */
+function drawDecor(ctx: Ctx, index: number) {
   ctx.save();
   for (const [x, y, size] of BLOBS[index % BLOBS.length]) {
     const r = (size * W) / 2;
@@ -218,17 +218,6 @@ function drawDecor(ctx: Ctx, card: StoryCard, index: number) {
       ctx.arc(x, y, 3, 0, Math.PI * 2);
       ctx.fill();
     }
-  }
-  const icon = cardIcon(card);
-  if (icon) {
-    ctx.globalAlpha = 0.22;
-    ctx.translate(W - 150, 360);
-    ctx.rotate((-12 * Math.PI) / 180);
-    ctx.font = `420px ${FONT}`;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillStyle = '#fff';
-    ctx.fillText(icon, 0, 0);
   }
   ctx.restore();
 }
@@ -357,7 +346,7 @@ export function renderCard(card: StoryCard, index: number, title: string, image?
   stops.forEach((c, k) => g.addColorStop(stops.length === 1 ? 0 : k / (stops.length - 1), c));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
-  drawDecor(ctx, card, index);
+  drawDecor(ctx, index);
   ctx.fillStyle = '#fff';
   ctx.textBaseline = 'top';
 
@@ -444,7 +433,7 @@ export function renderCard(card: StoryCard, index: number, title: string, image?
       },
     };
   };
-  if (card.note && card.noteFirst) {
+  if (card.note && card.noteFirst && !card.noteCollapsed) {
     gap(32);
     blocks.push(noteBlock(false));
   }
@@ -457,7 +446,7 @@ export function renderCard(card: StoryCard, index: number, title: string, image?
     gap(48);
     blocks.push(textBlock(ctx, `“${card.quote}”`, `800 66px ${FONT}`, 66, INNER, PAD, 1, 1.25));
   }
-  if (card.note && !card.noteFirst) {
+  if (card.note && !card.noteFirst && !card.noteCollapsed) {
     gap(56);
     blocks.push(noteBlock(true));
   }

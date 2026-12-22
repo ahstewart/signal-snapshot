@@ -139,7 +139,7 @@ or link to it (whoever owns it now controls those links).
   - `src/viewer/` renders a bundle with no worker or DB: `StoryMode` (tap-through cards; the card
     list itself is built by the pure, tested `storyCards.ts`, which must not import React/MUI),
     `CubeExplorer` (person × day × hour data), `PersonView`, `insights.ts` (streaks, badges, duos;
-    pure and unit-tested), `shareCard.ts` (PNG via Canvas 2D; cards get a corner emoji from `cardIcon()`, a mini bar chart from `card.chart`, and background shapes from `BLOBS` in `format.ts`, drawn the same on screen and in the PNG), `ExploreView` (+ `CubeExplorer`
+    pure and unit-tested), `shareCard.ts` (PNG via Canvas 2D; cards get a mini bar chart from `card.chart` and background shapes from `BLOBS` in `format.ts`, drawn the same on screen and in the PNG; `noteCollapsed` notes (ranking formulas) sit behind a "Show how this is calculated" button and are left out of the PNG; `fmtRange(meta, cube.days)` pulls the shown period in to the days that have messages), `ExploreView` (+ `CubeExplorer`
     filters) and `rankings.ts` (ranking titles/notes shared by story and Explore). `ui.tsx` holds the
     coloured `Section`/`Tiles`/`Stat` blocks both pages use. The story ends by asking "Who are you?"
     and then shows that person's cards (`buildPersonalCards`), including how they compare to everyone

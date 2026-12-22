@@ -4,7 +4,7 @@ import { CheckCircle as RightIcon, Cancel as WrongIcon, Image as ImageIcon, Info
 import type { SnapshotBundle } from '../core/snapshot/types';
 import { BLOBS, GRADIENTS } from './format';
 import { saveCardImage } from './shareCard';
-import { buildPersonalCards, buildStoryCards, cardIcon, cardLayout, isCompact, quizScoreCard, snapshotYear, type CardChart, type CardItem, type StoryCard, type StoryQuiz, type TextRun } from './storyCards';
+import { buildPersonalCards, buildStoryCards, cardLayout, isCompact, quizScoreCard, snapshotYear, type CardChart, type CardItem, type StoryCard, type StoryQuiz, type TextRun } from './storyCards';
 
 export { buildStoryCards, type StoryCard } from './storyCards';
 
@@ -50,8 +50,8 @@ const Caption: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 
 const MEDAL = ['#ffd54f', '#e8eaf0', '#ffb380'];
 
-/** The card's background: light shapes, a faint dot texture and its emoji, large and tilted, in the corner. */
-const Decor: React.FC<{ index: number; icon: string | null }> = ({ index, icon }) => (
+/** The card's background: light shapes and a faint dot texture. */
+const Decor: React.FC<{ index: number }> = ({ index }) => (
   <Box aria-hidden sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
     {BLOBS[index % BLOBS.length].map(([x, y, size], k) => (
       <Box
@@ -77,22 +77,6 @@ const Decor: React.FC<{ index: number; icon: string | null }> = ({ index, icon }
         WebkitMaskImage: 'linear-gradient(to bottom, transparent 45%, black 100%)',
       }}
     />
-    {icon && (
-      <Box
-        sx={{
-          position: 'absolute',
-          top: { xs: 34, md: 40 },
-          right: { xs: -22, md: -14 },
-          fontSize: { xs: '8.5rem', md: '10.5rem' },
-          lineHeight: 1,
-          opacity: 0.22,
-          transform: 'rotate(-12deg)',
-          textShadow: 'none',
-        }}
-      >
-        {icon}
-      </Box>
-    )}
   </Box>
 );
 
@@ -246,6 +230,37 @@ const Note: React.FC<{ children: React.ReactNode; top?: boolean }> = ({ children
     <Typography sx={{ fontWeight: 400, fontSize: { xs: '0.85rem', md: '0.92rem' }, lineHeight: 1.45, opacity: 0.92 }}>{children}</Typography>
   </Box>
 );
+
+/** A note that starts hidden behind a button (how a ranking is calculated). */
+const HiddenNote: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [open, setOpen] = React.useState(false);
+  return (
+    <Box sx={{ mt: 1.5 }}>
+      <Button
+        size="small"
+        startIcon={<InfoIcon sx={{ fontSize: '1.05rem !important' }} />}
+        aria-expanded={open}
+        onClick={(e) => (e.stopPropagation(), setOpen((o) => !o))}
+        sx={{
+          color: 'inherit',
+          textTransform: 'none',
+          fontWeight: 600,
+          fontSize: { xs: '0.85rem', md: '0.92rem' },
+          px: 1.25,
+          py: 0.4,
+          borderRadius: 99,
+          bgcolor: 'rgba(255,255,255,0.16)',
+          '&:hover': { bgcolor: 'rgba(255,255,255,0.26)' },
+        }}
+      >
+        {open ? 'Hide how this is calculated' : 'Show how this is calculated'}
+      </Button>
+      {open && (
+        <Typography sx={{ mt: 1, fontWeight: 400, fontSize: { xs: '0.85rem', md: '0.92rem' }, lineHeight: 1.45, opacity: 0.92 }}>{children}</Typography>
+      )}
+    </Box>
+  );
+};
 
 /** An emoji on a coloured disc, or the creator's uploaded picture. */
 const Portrait: React.FC<{ picture: NonNullable<StoryCard['picture']> }> = ({ picture }) => (
@@ -443,7 +458,7 @@ const StoryMode: React.FC<{
         boxShadow: 6,
       }}
     >
-      <Decor index={i} icon={cardIcon(card)} />
+      <Decor index={i} />
       <Box sx={{ position: 'relative', display: 'flex', gap: 0.5, p: 1.5 }}>
         {cards.map((c, k) => (
           <Box key={c.key} sx={{ flex: 1, height: 4, borderRadius: 2, bgcolor: k <= i ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.35)' }} />
@@ -456,7 +471,8 @@ const StoryMode: React.FC<{
         {card.big && <Big>{card.big}</Big>}
         {layout.caption && <Caption>{layout.caption}</Caption>}
         {card.chart && <MiniChart chart={card.chart} />}
-        {card.note && card.noteFirst && <Note top>{card.note}</Note>}
+        {card.note && card.noteCollapsed && <HiddenNote key={card.key}>{card.note}</HiddenNote>}
+        {card.note && card.noteFirst && !card.noteCollapsed && <Note top>{card.note}</Note>}
         {card.quiz && <Quiz quiz={card.quiz} picked={picks[card.key]} onPick={(k) => setPicks((p) => ({ ...p, [card.key]: k }))} />}
         {card.custom
           ? layout.items.map((it, k) => <Item key={k} item={it} compact={compact} />)
@@ -464,7 +480,7 @@ const StoryMode: React.FC<{
         {card.quote && (
           <Typography sx={{ fontWeight: 800, fontSize: { xs: '1.7rem', md: '2.2rem' }, lineHeight: 1.25, mt: 3 }}>“{card.quote}”</Typography>
         )}
-        {card.note && !card.noteFirst && <Note>{card.note}</Note>}
+        {card.note && !card.noteFirst && !card.noteCollapsed && <Note>{card.note}</Note>}
         {card.custom?.()}
         {i === 0 && <Typography sx={{ mt: 4, opacity: 0.8 }}>Tap to continue →</Typography>}
       </Box>

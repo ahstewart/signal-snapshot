@@ -22,8 +22,6 @@ export interface StoryCard {
   plain?: boolean;
   /** A small bar chart under the headline, e.g. messages per hour of the day. */
   chart?: CardChart;
-  /** The card's decorative emoji. Unset: see cardIcon(). */
-  icon?: string;
   big?: string;
   lines: string[];
   /**
@@ -35,6 +33,8 @@ export interface StoryCard {
   note?: string;
   /** Show the note under the title, before the details (e.g. how a ranking is decided). */
   noteFirst?: boolean;
+  /** Hide the note behind a "Show how this is calculated" button; saved images leave it out. */
+  noteCollapsed?: boolean;
   /** A portrait: an emoji on a coloured disc, or an uploaded picture. */
   picture?: { emoji: string; colors?: [string, string]; image?: string; alt: string };
   /** A line shown large, e.g. words of wisdom. */
@@ -50,43 +50,6 @@ export interface CardChart {
   values: number[];
   highlight?: number;
   ticks?: [index: number, label: string][];
-}
-
-/** Decorative emoji by card key (rank cards use the emoji in their label; cards with a portrait have none). */
-const ICONS: [RegExp, string][] = [
-  [/^intro$/, '🎉'],
-  [/^messages$/, '💬'],
-  [/^reactions$/, '🙌'],
-  [/^emojis$/, '😂'],
-  [/^hour$/, '⏰'],
-  [/^streak$/, '🔥'],
-  [/^month$/, '📅'],
-  [/^mvps$/, '🥇'],
-  [/^chatters$/, '📣'],
-  [/^duos$/, '👯'],
-  [/^words$/, '🗣️'],
-  [/^rankings-intro$/, '📊'],
-  [/^(awards-intro|award-.*|me-awards)$/, '🏆'],
-  [/^quiz-/, '❓'],
-  [/^me-quiz$/, '🧠'],
-  [/^who$/, '👀'],
-  [/^me-messages$/, '💬'],
-  [/^me-reactions$/, '✨'],
-  [/^me-time$/, '🕰️'],
-  [/^me-soulmate$/, '💞'],
-  [/^me-standout$/, '⭐'],
-  [/^me-compare$/, '⚖️'],
-  [/^me-blurb$/, '📝'],
-  [/^me-wisdom$/, '🔮'],
-  [/^me-end$/, '👋'],
-];
-
-/** The emoji drawn large and faint in the card's corner, or null. */
-export function cardIcon(card: StoryCard): string | null {
-  if (card.picture) return null;
-  if (card.icon) return card.icon;
-  if (card.key.startsWith('rank-')) return /^\p{Extended_Pictographic}\uFE0F?/u.exec(card.label)?.[0] ?? '📊';
-  return ICONS.find(([re]) => re.test(card.key))?.[1] ?? null;
 }
 
 const HOUR_TICKS: [number, string][] = [
@@ -310,7 +273,7 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
 
   out.push({
     key: 'intro',
-    label: fmtRange(meta),
+    label: fmtRange(meta, bundle.cube.days),
     big: `Welcome to your ${year ? `${year} ` : ''}Signal Snapshot`,
     lines: [
       `for the ${listOf(chats)} group chat${chats.length > 1 ? 's' : ''}`,
@@ -550,6 +513,7 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
       lines: a[r.key].slice(0, 10).map((u, i) => `#${i + 1}  ${u.name}: ${fmtNum(u.totalReacts)} ${r.unit} (${rankingDetail(r, u)})`),
       note: r.note,
       noteFirst: true,
+      noteCollapsed: true,
     });
   }
 

@@ -132,7 +132,7 @@ const ExploreView: React.FC<{ bundle: SnapshotBundle; onPickPerson: (id: string)
           {meta.title}
         </Typography>
         <Typography sx={{ fontSize: '1.05rem', fontWeight: 600 }}>
-          {meta.conversations.map((c) => c.name).join(' · ')} · {fmtRange(meta)}
+          {meta.conversations.map((c) => c.name).join(' · ')} · {fmtRange(meta, cube.days)}
         </Typography>
       </Box>
 

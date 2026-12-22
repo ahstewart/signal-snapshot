@@ -7,7 +7,8 @@ import { loadSql } from '../core/testing/signalDb';
 import { ANIMALS, assignPersonas, UNITS, WISDOM } from '../components/personas';
 import { personFeatures, type PersonFeatures } from './personStats';
 import { compareToGroup } from './compare';
-import { buildPersonalCards, buildStoryCards, cardIcon, cardLayout, parseCardLine, quizScoreCard, runsText } from './storyCards';
+import { fmtRange } from './format';
+import { buildPersonalCards, buildStoryCards, cardLayout, parseCardLine, quizScoreCard, runsText } from './storyCards';
 
 /** The Wrapped story's structure: welcome, separate messages/reactions, runner-ups, rankings, a few awards. */
 let engine: Engine;
@@ -55,6 +56,16 @@ describe('Wrapped story', () => {
     expect(intro.lines[0]).toBe('for the Units group chat');
   });
 
+  it('dates the period by the days that have messages, not the end of the year', () => {
+    const meta = { ...bundleWith().meta, timeZone: 'America/Los_Angeles', startMs: Date.UTC(2026, 0, 1, 8), endMs: Date.UTC(2027, 0, 1, 7, 59) };
+    const show = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+    expect(fmtRange(meta)).toBe(`${show('2026-01-01')} – ${show('2026-12-31')}`);
+    expect(fmtRange(meta, ['2026-05-03', '2026-12-20'])).toBe(`${show('2026-05-03')} – ${show('2026-12-20')}`);
+    expect(fmtRange({ ...meta, startMs: null, endMs: null }, ['2026-05-03', '2026-12-20'])).toBe(`${show('2026-05-03')} – ${show('2026-12-20')}`);
+    const b = bundleWith();
+    expect(buildStoryCards(b)[0].label).toBe(fmtRange(b.meta, b.cube.days));
+  });
+
   it('gives messages and reactions their own cards', () => {
     const cards = buildStoryCards(bundleWith());
     const messages = cards.find((c) => c.key === 'messages')!;
@@ -91,7 +102,7 @@ describe('Wrapped story', () => {
     expect(cards[rankIntro]).toMatchObject({ big: 'Some rankings', lines: [] });
     expect(cards[awardIntro]).toMatchObject({ label: 'Next up', big: 'Some awards', lines: [], note: expect.stringMatching(/Every other award/) });
     expect(cards[funniest].lines.length).toBeLessThanOrEqual(10);
-    expect(cards[funniest]).toMatchObject({ note: expect.stringMatching(/😂/), noteFirst: true });
+    expect(cards[funniest]).toMatchObject({ note: expect.stringMatching(/😂/), noteFirst: true, noteCollapsed: true });
     expect(cards[funniest].lines[0]).toMatch(/^#1  .+: [\d,]+ laughs \(\d+\.\d per laughed-at message\)$/);
     expect(cards.filter((c) => c.key.startsWith('award-')).map((c) => c.key)).toEqual(['award-most_messages_sent', 'award-most_reactions_received']);
   });
@@ -289,14 +300,6 @@ describe('card layout', () => {
 });
 
 describe('graphics', () => {
-  it('gives every card an emoji, except cards with a portrait', () => {
-    const b = bundleWith();
-    const cards = [...buildStoryCards(b), ...buildPersonalCards(b, b.people[0].id)];
-    for (const c of cards) expect(cardIcon(c), c.key).toBeTruthy();
-    expect(cardIcon(cards.find((c) => c.key === 'rank-funniestUsers')!)).toBe('😂');
-    expect(cardIcon({ key: 'me-unit', label: 'x', lines: [], picture: { emoji: '🗿', alt: 'x' } })).toBeNull();
-  });
-
   it('charts messages by weekday, hour and month, highlighting the peak', () => {
     const b = bundleWith();
     const cards = buildStoryCards(b);
