@@ -1,5 +1,5 @@
-import { cardLayout, isCompact, type CardItem, type StoryCard, type TextRun } from './storyCards';
-import { GRADIENTS } from './format';
+import { cardIcon, cardLayout, isCompact, type CardChart, type CardItem, type StoryCard, type TextRun } from './storyCards';
+import { BLOBS, GRADIENTS } from './format';
 
 /**
  * Draws a story card onto a 1080×1920 canvas (Instagram/WhatsApp story size) and returns a PNG.
@@ -163,6 +163,76 @@ function runsBlock(ctx: Ctx, runs: TextRun[], font: string, strongFont: string, 
   };
 }
 
+/** A small bar chart, like the story's: one bar per value, the highlighted one bright, labels underneath. */
+function chartBlock(ctx: Ctx, chart: CardChart): Block {
+  const barsH = 210;
+  const tickH = chart.ticks ? 56 : 0;
+  const n = chart.values.length;
+  const gapW = n > 16 ? 8 : 16;
+  const bw = (INNER - gapW * (n - 1)) / n;
+  const max = Math.max(1, ...chart.values);
+  return {
+    h: barsH + tickH,
+    draw: (y) => {
+      ctx.save();
+      ctx.shadowColor = 'transparent';
+      chart.values.forEach((v, k) => {
+        const h = Math.max(10, (v / max) * barsH);
+        ctx.fillStyle = k === chart.highlight ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.35)';
+        roundRect(ctx, PAD + k * (bw + gapW), y + barsH - h, bw, h, Math.min(10, bw / 2));
+        ctx.fill();
+      });
+      if (chart.ticks) {
+        ctx.font = `600 30px ${FONT}`;
+        ctx.fillStyle = '#fff';
+        ctx.globalAlpha = 0.8;
+        ctx.textBaseline = 'top';
+        for (const [k, label] of chart.ticks) {
+          ctx.textAlign = k === 0 ? 'left' : 'center';
+          ctx.fillText(label, k === 0 ? PAD : PAD + k * (bw + gapW) + bw / 2, y + barsH + 14);
+        }
+      }
+      ctx.restore();
+    },
+  };
+}
+
+/** The card's background, as on screen: light shapes, a faint dot texture and its emoji, large and tilted. */
+function drawDecor(ctx: Ctx, card: StoryCard, index: number) {
+  ctx.save();
+  for (const [x, y, size] of BLOBS[index % BLOBS.length]) {
+    const r = (size * W) / 2;
+    const cx = (x / 100) * W + r;
+    const cy = (y / 100) * H + r;
+    const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+    g.addColorStop(0, 'rgba(255,255,255,0.22)');
+    g.addColorStop(0.7, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - r, cy - r, r * 2, r * 2);
+  }
+  // Dots, fading in from the middle of the card to the bottom.
+  for (let y = H * 0.45; y < H; y += 44) {
+    ctx.fillStyle = `rgba(255,255,255,${(0.16 * (y - H * 0.45)) / (H * 0.55)})`;
+    for (let x = 22; x < W; x += 44) {
+      ctx.beginPath();
+      ctx.arc(x, y, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  const icon = cardIcon(card);
+  if (icon) {
+    ctx.globalAlpha = 0.22;
+    ctx.translate(W - 150, 360);
+    ctx.rotate((-12 * Math.PI) / 180);
+    ctx.font = `420px ${FONT}`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#fff';
+    ctx.fillText(icon, 0, 0);
+  }
+  ctx.restore();
+}
+
 /** One detail line inside the panel. */
 function itemBlock(ctx: Ctx, item: CardItem, compact: boolean, x: number, width: number): Block {
   const size = compact ? 40 : 46;
@@ -287,6 +357,7 @@ export function renderCard(card: StoryCard, index: number, title: string, image?
   stops.forEach((c, k) => g.addColorStop(stops.length === 1 ? 0 : k / (stops.length - 1), c));
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
+  drawDecor(ctx, card, index);
   ctx.fillStyle = '#fff';
   ctx.textBaseline = 'top';
 
@@ -335,6 +406,10 @@ export function renderCard(card: StoryCard, index: number, title: string, image?
   if (layout.caption) {
     gap(8);
     blocks.push(textBlock(ctx, layout.caption, `500 56px ${FONT}`, 56, INNER, PAD, 0.92));
+  }
+  if (card.chart) {
+    gap(48);
+    blocks.push(chartBlock(ctx, card.chart));
   }
   // The card's explanation, with an "i" in a circle like the screen's info icon. At the bottom it sits
   // under a rule; with noteFirst it comes right after the title.

@@ -7,7 +7,7 @@ import { loadSql } from '../core/testing/signalDb';
 import { ANIMALS, assignPersonas, UNITS, WISDOM } from '../components/personas';
 import { personFeatures, type PersonFeatures } from './personStats';
 import { compareToGroup } from './compare';
-import { buildPersonalCards, buildStoryCards, cardLayout, parseCardLine, quizScoreCard, runsText } from './storyCards';
+import { buildPersonalCards, buildStoryCards, cardIcon, cardLayout, parseCardLine, quizScoreCard, runsText } from './storyCards';
 
 /** The Wrapped story's structure: welcome, separate messages/reactions, runner-ups, rankings, a few awards. */
 let engine: Engine;
@@ -285,6 +285,48 @@ describe('card layout', () => {
     expect(l.items.map((i) => i.kind)).toEqual(['text', 'fact']);
     expect(cardLayout({ key: 'c', label: 'Top chatters', lines: ['#1  Ann: 5 (50%)'] }).caption).toBeUndefined();
     expect(cardLayout({ key: 'u', label: 'Unit', big: 'Andre', lines: ['A very long blurb about why this person got this unit, really.'] }).caption).toBeUndefined();
+  });
+});
+
+describe('graphics', () => {
+  it('gives every card an emoji, except cards with a portrait', () => {
+    const b = bundleWith();
+    const cards = [...buildStoryCards(b), ...buildPersonalCards(b, b.people[0].id)];
+    for (const c of cards) expect(cardIcon(c), c.key).toBeTruthy();
+    expect(cardIcon(cards.find((c) => c.key === 'rank-funniestUsers')!)).toBe('😂');
+    expect(cardIcon({ key: 'me-unit', label: 'x', lines: [], picture: { emoji: '🗿', alt: 'x' } })).toBeNull();
+  });
+
+  it('charts messages by weekday, hour and month, highlighting the peak', () => {
+    const b = bundleWith();
+    const cards = buildStoryCards(b);
+    const chart = (key: string) => cards.find((c) => c.key === key)!.chart!;
+    const total = b.analytics.kpis.total_messages;
+    const sum = (xs: number[]) => xs.reduce((a, n) => a + n, 0);
+    const peak = (xs: number[]) => xs.indexOf(Math.max(...xs));
+
+    const week = chart('messages');
+    expect(week.values).toHaveLength(7);
+    expect(sum(week.values)).toBe(total);
+    expect(week.highlight).toBe(peak(week.values));
+
+    const hours = chart('hour');
+    expect(hours.values).toHaveLength(24);
+    expect(sum(hours.values)).toBe(total);
+    expect(hours.highlight).toBe(peak(hours.values));
+
+    // Months need at least three to be worth a chart.
+    const month = cards.find((c) => c.key === 'month');
+    if (month?.chart) {
+      expect(sum(month.chart!.values)).toBe(total);
+      expect(month.chart!.highlight).toBe(peak(month.chart!.values));
+    }
+
+    const p = b.people[0];
+    const mine = buildPersonalCards(b, p.id);
+    expect(mine.find((c) => c.key === 'me-time')!.chart!.values).toHaveLength(24);
+    const myMonths = mine.find((c) => c.key === 'me-messages')!.chart;
+    if (myMonths) expect(sum(myMonths.values)).toBe(p.messages);
   });
 });
 

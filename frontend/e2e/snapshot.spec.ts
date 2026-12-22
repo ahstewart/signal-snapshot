@@ -81,7 +81,9 @@ test('previews a Wrapped, publishes it as an encrypted link and opens it', async
   await expect(story.getByText('“Never trust a ladder.”')).toBeHidden();
   await page.keyboard.press('ArrowRight');
   await expect(story.getByText('“Never trust a ladder.”')).toBeVisible();
-  await page.getByRole('tab', { name: 'Explore' }).click();
+  // The last card leads on to the Explore and People tabs.
+  await forward("That's a wrap");
+  await story.getByRole('button', { name: "Explore the group's stats" }).click();
   const explore = page.getByTestId('explore-view');
   await expect(explore.getByText('At a glance')).toBeVisible();
   await expect(explore.getByText('😂 Funniest')).toBeVisible();

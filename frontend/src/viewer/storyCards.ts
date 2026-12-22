@@ -20,6 +20,10 @@ export interface StoryCard {
   subtitle?: TextRun[];
   /** The lines are free text (e.g. a write-up): show them as plain paragraphs, never as labels or rankings. */
   plain?: boolean;
+  /** A small bar chart under the headline, e.g. messages per hour of the day. */
+  chart?: CardChart;
+  /** The card's decorative emoji. Unset: see cardIcon(). */
+  icon?: string;
   big?: string;
   lines: string[];
   /**
@@ -39,6 +43,91 @@ export interface StoryCard {
   quiz?: StoryQuiz;
   /** Interactive cards (e.g. "find yourself") aren't shareable as images. */
   custom?: () => ReactNode;
+}
+
+/** A small bar chart: one bar per value, the `highlight` one bright, labels under the bars at `ticks`. */
+export interface CardChart {
+  values: number[];
+  highlight?: number;
+  ticks?: [index: number, label: string][];
+}
+
+/** Decorative emoji by card key (rank cards use the emoji in their label; cards with a portrait have none). */
+const ICONS: [RegExp, string][] = [
+  [/^intro$/, '🎉'],
+  [/^messages$/, '💬'],
+  [/^reactions$/, '🙌'],
+  [/^emojis$/, '😂'],
+  [/^hour$/, '⏰'],
+  [/^streak$/, '🔥'],
+  [/^month$/, '📅'],
+  [/^mvps$/, '🥇'],
+  [/^chatters$/, '📣'],
+  [/^duos$/, '👯'],
+  [/^words$/, '🗣️'],
+  [/^rankings-intro$/, '📊'],
+  [/^(awards-intro|award-.*|me-awards)$/, '🏆'],
+  [/^quiz-/, '❓'],
+  [/^me-quiz$/, '🧠'],
+  [/^who$/, '👀'],
+  [/^me-messages$/, '💬'],
+  [/^me-reactions$/, '✨'],
+  [/^me-time$/, '🕰️'],
+  [/^me-soulmate$/, '💞'],
+  [/^me-standout$/, '⭐'],
+  [/^me-compare$/, '⚖️'],
+  [/^me-blurb$/, '📝'],
+  [/^me-wisdom$/, '🔮'],
+  [/^me-end$/, '👋'],
+];
+
+/** The emoji drawn large and faint in the card's corner, or null. */
+export function cardIcon(card: StoryCard): string | null {
+  if (card.picture) return null;
+  if (card.icon) return card.icon;
+  if (card.key.startsWith('rank-')) return /^\p{Extended_Pictographic}\uFE0F?/u.exec(card.label)?.[0] ?? '📊';
+  return ICONS.find(([re]) => re.test(card.key))?.[1] ?? null;
+}
+
+const HOUR_TICKS: [number, string][] = [
+  [0, '12 AM'],
+  [6, '6 AM'],
+  [12, '12 PM'],
+  [18, '6 PM'],
+];
+const WEEKDAY_TICKS: [number, string][] = ['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((d, k) => [k, d]);
+const argMax = (xs: number[]) => xs.reduce((best, x, k) => (x > xs[best] ? k : best), 0);
+
+/** 24 counts as an hour-of-day chart, the peak highlighted. */
+const hourChart = (hours: number[]): CardChart => ({ values: hours, highlight: argMax(hours), ticks: HOUR_TICKS });
+
+/** Messages per weekday (0 = Sunday), for everyone or one person. */
+function weekdayTotals(b: SnapshotBundle, personId?: string): number[] {
+  const out = Array<number>(7).fill(0);
+  for (const [id, hw] of Object.entries(b.cube.hourWeekday)) if (!personId || id === personId) hw.forEach((n, k) => (out[Math.floor(k / 24)] += n));
+  return out;
+}
+
+/** Messages per calendar month over the whole period (empty months included), for everyone or one person. */
+function monthChart(b: SnapshotBundle, personIndex?: number): CardChart | undefined {
+  const days = b.cube.days;
+  if (!days.length) return undefined;
+  const months: string[] = [];
+  for (let m = days[0].slice(0, 7); m <= days[days.length - 1].slice(0, 7); ) {
+    months.push(m);
+    const [y, mo] = m.split('-').map(Number);
+    m = mo === 12 ? `${y + 1}-01` : `${y}-${String(mo + 1).padStart(2, '0')}`;
+  }
+  if (months.length < 3) return undefined;
+  const values = Array<number>(months.length).fill(0);
+  for (const [p, d, n] of b.cube.messagesByPersonDay) if (personIndex == null || p === personIndex) values[months.indexOf(days[d].slice(0, 7))] += n;
+  const every = months.length <= 12 ? 1 : Math.ceil(months.length / 6);
+  const short = months.length <= 12;
+  return {
+    values,
+    highlight: argMax(values),
+    ticks: months.flatMap((m, k): [number, string][] => (k % every ? [] : [[k, short ? fmtShortMonth(m).charAt(0) : fmtShortMonth(m)]])),
+  };
 }
 
 /** A piece of a styled line. */
@@ -236,6 +325,10 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
   out.push({
     key: 'messages',
     label: 'Together you sent',
+    chart: (() => {
+      const week = weekdayTotals(bundle);
+      return week.some((n) => n > 0) ? { values: week, highlight: argMax(week), ticks: WEEKDAY_TICKS } : undefined;
+    })(),
     big: fmtNum(totalMessages),
     lines: [
       'messages',
@@ -311,6 +404,7 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
     out.push({
       key: 'hour',
       label: 'Peak hour',
+      chart: hourChart(Array.from({ length: 24 }, (_, h) => a.message_counts.by_hour[String(h).padStart(2, '0')] ?? 0)),
       big: fmtHour(peak),
       lines: [
         `${fmtNum(peakN)} messages were sent in that hour of the day.`,
@@ -336,7 +430,7 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
 
   const month = busiestMonth(bundle);
   if (month && bundle.cube.days.length > 31) {
-    out.push({ key: 'month', label: 'Busiest month', big: fmtMonth(month.month), lines: [`${fmtNum(month.messages)} messages`] });
+    out.push({ key: 'month', label: 'Busiest month', big: fmtMonth(month.month), lines: [`${fmtNum(month.messages)} messages`], chart: monthChart(bundle) });
   }
 
   // Quiz: the most messages one person sent in a day.
@@ -556,6 +650,7 @@ export function buildPersonalCards(bundle: SnapshotBundle, personId: string): St
   out.push({
     key: 'me-messages',
     label: `${person.name}'s year`,
+    chart: person.messages ? monthChart(bundle, people.indexOf(person)) : undefined,
     big: fmtNum(person.messages),
     lines: [
       person.messages === 1 ? 'message sent' : 'messages sent',
@@ -590,6 +685,7 @@ export function buildPersonalCards(bundle: SnapshotBundle, personId: string): St
     const day = f.weekdays.reduce((best, c, d) => (c > f.weekdays[best] ? d : best), 0);
     out.push({
       key: 'me-time',
+      chart: hourChart(f.hours),
       label: `When ${person.name} texts`,
       big: fmtHour(hour),
       lines: [

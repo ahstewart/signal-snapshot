@@ -2,9 +2,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Box, Button, IconButton, Typography } from '@mui/material';
 import { CheckCircle as RightIcon, Cancel as WrongIcon, Image as ImageIcon, InfoOutlined as InfoIcon } from '@mui/icons-material';
 import type { SnapshotBundle } from '../core/snapshot/types';
-import { GRADIENTS } from './format';
+import { BLOBS, GRADIENTS } from './format';
 import { saveCardImage } from './shareCard';
-import { buildPersonalCards, buildStoryCards, cardLayout, isCompact, quizScoreCard, snapshotYear, type CardItem, type StoryCard, type StoryQuiz, type TextRun } from './storyCards';
+import { buildPersonalCards, buildStoryCards, cardIcon, cardLayout, isCompact, quizScoreCard, snapshotYear, type CardChart, type CardItem, type StoryCard, type StoryQuiz, type TextRun } from './storyCards';
 
 export { buildStoryCards, type StoryCard } from './storyCards';
 
@@ -49,6 +49,98 @@ const Caption: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 );
 
 const MEDAL = ['#ffd54f', '#e8eaf0', '#ffb380'];
+
+/** The card's background: light shapes, a faint dot texture and its emoji, large and tilted, in the corner. */
+const Decor: React.FC<{ index: number; icon: string | null }> = ({ index, icon }) => (
+  <Box aria-hidden sx={{ position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'hidden' }}>
+    {BLOBS[index % BLOBS.length].map(([x, y, size], k) => (
+      <Box
+        key={k}
+        sx={{
+          position: 'absolute',
+          left: `${x}%`,
+          top: `${y}%`,
+          width: `${size * 100}%`,
+          aspectRatio: '1',
+          borderRadius: '50%',
+          background: 'radial-gradient(circle, rgba(255,255,255,0.22) 0%, rgba(255,255,255,0) 70%)',
+        }}
+      />
+    ))}
+    <Box
+      sx={{
+        position: 'absolute',
+        inset: 0,
+        backgroundImage: 'radial-gradient(rgba(255,255,255,0.16) 1.2px, transparent 1.2px)',
+        backgroundSize: '18px 18px',
+        maskImage: 'linear-gradient(to bottom, transparent 45%, black 100%)',
+        WebkitMaskImage: 'linear-gradient(to bottom, transparent 45%, black 100%)',
+      }}
+    />
+    {icon && (
+      <Box
+        sx={{
+          position: 'absolute',
+          top: { xs: 34, md: 40 },
+          right: { xs: -22, md: -14 },
+          fontSize: { xs: '8.5rem', md: '10.5rem' },
+          lineHeight: 1,
+          opacity: 0.22,
+          transform: 'rotate(-12deg)',
+          textShadow: 'none',
+        }}
+      >
+        {icon}
+      </Box>
+    )}
+  </Box>
+);
+
+/** A small bar chart: one bar per value, the highlighted one bright, a few labels underneath. */
+const MiniChart: React.FC<{ chart: CardChart }> = ({ chart }) => {
+  const max = Math.max(1, ...chart.values);
+  const n = chart.values.length;
+  return (
+    <Box aria-hidden sx={{ mt: 2.5 }}>
+      <Box sx={{ display: 'flex', alignItems: 'flex-end', gap: n > 16 ? '3px' : '6px', height: { xs: 70, md: 86 } }}>
+        {chart.values.map((v, k) => (
+          <Box
+            key={k}
+            sx={{
+              flex: 1,
+              height: `${Math.max(4, (v / max) * 100)}%`,
+              borderRadius: '4px 4px 2px 2px',
+              bgcolor: k === chart.highlight ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.35)',
+              boxShadow: k === chart.highlight ? '0 0 14px rgba(255,255,255,0.55)' : 'none',
+            }}
+          />
+        ))}
+      </Box>
+      {chart.ticks && (
+        <Box sx={{ position: 'relative', height: 18, mt: 0.5 }}>
+          {chart.ticks.map(([k, label]) => (
+            <Typography
+              key={k}
+              sx={{
+                position: 'absolute',
+                // The first label starts at its bar so "12 AM" doesn't hang off the edge; the rest are centred.
+                left: `${((k === 0 ? 0 : k + 0.5) / n) * 100}%`,
+                transform: k === 0 ? 'none' : 'translateX(-50%)',
+                fontSize: '0.72rem',
+                fontWeight: 600,
+                opacity: 0.8,
+                whiteSpace: 'nowrap',
+                textShadow: 'none',
+              }}
+            >
+              {label}
+            </Typography>
+          ))}
+        </Box>
+      )}
+    </Box>
+  );
+};
 
 /** One detail line: a ranked row, a labelled fact or a plain sentence. */
 const Item: React.FC<{ item: CardItem; compact: boolean }> = ({ item, compact }) => {
@@ -243,7 +335,12 @@ const pickButton = { bgcolor: 'rgba(255,255,255,0.2)', color: 'white', textTrans
  * Wrapped-style, tap-through story. Tap right/left (or use arrow keys) to move. After the group cards it
  * asks who's watching, then adds that person's own cards.
  */
-const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: string) => void }> = ({ bundle, onPickPerson }) => {
+const StoryMode: React.FC<{
+  bundle: SnapshotBundle;
+  onPickPerson: (personId: string) => void;
+  /** Switch to the Explore or People tab (offered on the last card). */
+  onOpen?: (view: 'explore' | 'people') => void;
+}> = ({ bundle, onPickPerson, onOpen }) => {
   const { people } = bundle;
   const groupCards = useMemo(() => buildStoryCards(bundle), [bundle]);
   const [viewer, setViewer] = useState<string | null>(null);
@@ -295,11 +392,21 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
           <Button variant="contained" sx={pickButton} onClick={(e) => (e.stopPropagation(), setI(whoIndex))}>
             Pick someone else
           </Button>
+          {onOpen && (
+            <>
+              <Button variant="contained" sx={pickButton} onClick={(e) => (e.stopPropagation(), onOpen('explore'))}>
+                Explore the group's stats
+              </Button>
+              <Button variant="contained" sx={pickButton} onClick={(e) => (e.stopPropagation(), onOpen('people'))}>
+                See everyone's pages
+              </Button>
+            </>
+          )}
         </Box>
       ),
     });
     return out;
-  }, [bundle, groupCards, people, viewer, onPickPerson, score, whoIndex]);
+  }, [bundle, groupCards, people, viewer, onPickPerson, onOpen, score, whoIndex]);
 
   const go = useCallback((d: number) => setI((x) => Math.max(0, Math.min(cards.length - 1, x + d))), [cards.length]);
   useEffect(() => {
@@ -336,17 +443,19 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
         boxShadow: 6,
       }}
     >
-      <Box sx={{ display: 'flex', gap: 0.5, p: 1.5 }}>
+      <Decor index={i} icon={cardIcon(card)} />
+      <Box sx={{ position: 'relative', display: 'flex', gap: 0.5, p: 1.5 }}>
         {cards.map((c, k) => (
           <Box key={c.key} sx={{ flex: 1, height: 4, borderRadius: 2, bgcolor: k <= i ? 'rgba(255,255,255,0.95)' : 'rgba(255,255,255,0.35)' }} />
         ))}
       </Box>
-      <Box sx={{ px: { xs: 3, md: 5 }, py: { xs: 4, md: 6 }, display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: { xs: 'calc(100vh - 180px)', md: 580 } }}>
+      <Box sx={{ position: 'relative', px: { xs: 3, md: 5 }, py: { xs: 4, md: 6 }, display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: { xs: 'calc(100vh - 180px)', md: 580 } }}>
         <Label>{card.label}</Label>
         {card.picture && <Portrait picture={card.picture} />}
         {card.subtitle && <Subtitle runs={card.subtitle} />}
         {card.big && <Big>{card.big}</Big>}
         {layout.caption && <Caption>{layout.caption}</Caption>}
+        {card.chart && <MiniChart chart={card.chart} />}
         {card.note && card.noteFirst && <Note top>{card.note}</Note>}
         {card.quiz && <Quiz quiz={card.quiz} picked={picks[card.key]} onPick={(k) => setPicks((p) => ({ ...p, [card.key]: k }))} />}
         {card.custom

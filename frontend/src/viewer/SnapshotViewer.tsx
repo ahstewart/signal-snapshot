@@ -51,7 +51,16 @@ export const SnapshotView: React.FC<{ bundle: SnapshotBundle; banner?: React.Rea
       </AppBar>
       {banner}
       <Container maxWidth="lg" sx={{ py: { xs: 0, md: 3 }, px: { xs: 0, md: 3 } }}>
-        {view === 'story' && <StoryMode bundle={bundle} onPickPerson={pickPerson} />}
+        {view === 'story' && (
+          <StoryMode
+            bundle={bundle}
+            onPickPerson={pickPerson}
+            onOpen={(v) => {
+              setView(v);
+              window.scrollTo(0, 0);
+            }}
+          />
+        )}
         {view === 'explore' && (
           <Box sx={{ px: { xs: 1.5, md: 0 }, py: 2 }}>
             <ExploreView bundle={bundle} onPickPerson={pickPerson} />

@@ -29,6 +29,17 @@ export function fmtRange(meta: SnapshotBundle['meta']): string {
 export const fmtDay = (d: string) =>
   new Date(`${d}T12:00:00Z`).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' });
 
+/**
+ * Soft light shapes behind each card, [left %, top %, size as a share of the card's width], varying by card so
+ * the story doesn't look static. Shared by the story and the saved images.
+ */
+export const BLOBS: [number, number, number][][] = [
+  [[-12, 62, 0.5], [78, -6, 0.38], [60, 88, 0.27]],
+  [[70, 55, 0.54], [-8, -4, 0.35], [18, 90, 0.29]],
+  [[-15, 8, 0.46], [72, 74, 0.44], [40, 40, 0.21]],
+  [[55, -10, 0.5], [-10, 78, 0.42], [85, 45, 0.23]],
+];
+
 export const GRADIENTS = [
   'linear-gradient(135deg, #3a1c71 0%, #d76d77 60%, #ffaf7b 100%)',
   'linear-gradient(135deg, #0f2027 0%, #203a43 50%, #2c5364 100%)',
