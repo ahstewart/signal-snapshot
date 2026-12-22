@@ -35,7 +35,7 @@ npm test             # Vitest unit tests (src/**/*.test.ts, Node, synthetic data
 npm run fixture      # generate the synthetic Signal DB -> test-fixtures/synthetic-signal.sqlite
 npm run test:e2e     # build:local, then Playwright (local Chrome, headless) against build/
 npm run deploy       # public build + scripts/check-public-build.cjs, then pushes build/ to gh-pages
-npm run personality -- --export <dir> [--export <dir>] --chat "<name>"
+node scripts/personality.mjs --export <dir> [--export <dir>] --chat "<name>"  (npm run personality: PowerShell drops the --)
                      # local AI write-ups (spirit unit, body part, summary) via Ollama on 127.0.0.1 only;
                      #   writes src/local/personality.json for Create Wrapped -> Load settings.
                      #   Prints names and counts only, never message text or results. Not part of the app.

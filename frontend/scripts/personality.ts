@@ -3,7 +3,9 @@
  * model running in Ollama on this computer. Nothing leaves the machine: the only network request goes to
  * Ollama at 127.0.0.1.
  *
- *   npm run personality -- --export <export folder or main.jsonl> [--export <another>] --chat "<chat name>"
+ *   node scripts/personality.mjs --export <export folder or main.jsonl> [--export <another>] --chat "<chat name>"
+ *
+ * (`npm run personality -- …` works too in bash and cmd; PowerShell drops the `--`, so use node there.)
  *
  * Options:
  *   --export <path>    A Signal chat export (folder with main.jsonl, or the file). Repeat for several.
@@ -32,7 +34,8 @@ import initSqlJs from 'sql.js';
 import { Engine } from '../src/core/engine';
 import { all } from '../src/core/sql';
 
-const { values: args } = parseArgs({
+const { values: args, positionals } = parseArgs({
+  allowPositionals: true,
   options: {
     export: { type: 'string', multiple: true },
     chat: { type: 'string' },
@@ -54,6 +57,14 @@ const fail = (msg: string): never => {
   console.error(`personality: ${msg}`);
   process.exit(1);
 };
+
+if (positionals.length) {
+  fail(
+    `got "${positionals.join(' ')}" without an option name in front. If you ran it through npm in PowerShell, ` +
+      'PowerShell drops the "--" and npm swallows the options. Run it with node instead:\n' +
+      '  node scripts/personality.mjs --export "<export folder>" --chat "<chat name>"',
+  );
+}
 
 const MODEL = args.model!;
 const NOTES_MODEL = args['notes-model'] ?? MODEL;

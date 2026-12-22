@@ -24,7 +24,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e": "npm run build:local && playwright test",
-    "personality": "rolldown scripts/personality.ts -p node -f esm -e sql.js -o node_modules/.cache/personality/run.mjs && node node_modules/.cache/personality/run.mjs",
+    "personality": "node scripts/personality.mjs",
     "fixture": "node scripts/make-fixture-db.cjs && node scripts/make-fixture-export.cjs",
     "predeploy": "npm run build && node scripts/check-public-build.cjs",
     "deploy": "gh-pages -d build --dotfiles"
