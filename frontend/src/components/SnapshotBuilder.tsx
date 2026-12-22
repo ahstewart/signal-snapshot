@@ -72,7 +72,7 @@ interface BuilderSettings {
   duos?: [string, string][];
   /** Award key -> renamed title/description for this Wrapped. */
   awardOverrides?: Record<string, { title?: string; description?: string }>;
-  /** Awards with their own story card (max 5). Unset: the default pick. */
+  /** Awards with their own story card (max 10). Unset: the default pick. */
   featuredAwards?: string[];
   /** Spirit units, animals and wisdom. Edits are keyed by real person id. */
   personas?: { enabled: boolean; seed?: number; overrides: Record<string, PersonaOverride> };

@@ -129,7 +129,9 @@ or link to it (whoever owns it now controls those links).
     The story has up to 6 quizzes (`quiz` cards in `storyCards.ts`: who sent the most, busiest single day,
     chattiest duo, top reaction, top of Funniest, an award without its own card), each before the card that gives it
     away, with deterministic options. After the viewer picks their name, `quizScoreCard` shows their score as a
-    shareable card (title: `meta.quizTitle`). Every included award shows on the Explore and People tabs; only up to 5 starred ones
+    shareable card (title: `meta.quizTitle`). Their personal cards include a Signal Soulmate card (who they trade the most
+    back-and-forths with, subtitled with their duo from `bundle.duos`) and, when the creator added one, their
+    blurb ("Your year in a nutshell", `plain` so free text never parses as labels) right before their words of wisdom. Every included award shows on the Explore and People tabs; only up to 10 starred ones
     (`meta.featuredAwards`, defaults in `core/snapshot/featured.ts`) get their own story card.
     Tests in `snapshot.test.ts` check nothing else leaks; keep them passing when adding fields.
   - `core/snapshot/codec.ts`: `.snap` = AES-256-GCM(gzip(JSON)), key in the link; `.snapshot` = plain

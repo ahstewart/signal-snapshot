@@ -96,10 +96,10 @@ describe('Wrapped story', () => {
     expect(cards.filter((c) => c.key.startsWith('award-')).map((c) => c.key)).toEqual(['award-most_messages_sent', 'award-most_reactions_received']);
   });
 
-  it("features the group's custom awards first by default, at most five", () => {
+  it("features the group's custom awards first by default, at most ten", () => {
     const b = bundleWith({ customAwards: [{ id: 'hi', title: 'Greeter', type: 'keyword', keywords: ['hi'] }] });
     expect(b.meta.featuredAwards?.[0]).toBe('custom:hi');
-    expect(b.meta.featuredAwards!.length).toBeLessThanOrEqual(5);
+    expect(b.meta.featuredAwards!.length).toBeLessThanOrEqual(10);
     expect(defaultFeaturedAwards(b.analytics.awards)).toEqual(b.meta.featuredAwards);
     // Older bundles without the field fall back to the default.
     expect(featuredAwards(b.analytics.awards, undefined)).toEqual(b.meta.featuredAwards);
@@ -190,7 +190,7 @@ describe('Personal cards', () => {
   it("shows the viewer's stats and awards, then their unit, animal and wisdom", () => {
     const b = skew(withPersonas());
     const cards = buildPersonalCards(b, 'p1');
-    expect(cards.map((c) => c.key)).toEqual(['me-messages', 'me-reactions', 'me-time', 'me-standout', 'me-compare', 'me-awards', 'me-unit', 'me-animal', 'me-wisdom']);
+    expect(cards.map((c) => c.key)).toEqual(['me-messages', 'me-reactions', 'me-time', 'me-soulmate', 'me-standout', 'me-compare', 'me-awards', 'me-unit', 'me-animal', 'me-wisdom']);
     const name = b.people[0].name;
     expect(cards[0].label).toBe(`${name}'s year`);
     expect(cards.find((c) => c.key === 'me-unit')).toMatchObject({ label: 'Your spirit unit', big: b.personas.p1.unit!.name, picture: { emoji: b.personas.p1.unit!.emoji } });
@@ -200,7 +200,7 @@ describe('Personal cards', () => {
   });
 
   it('without spirit units, the personal cards are just stats and awards', () => {
-    expect(buildPersonalCards(skew(bundleWith()), 'p1').map((c) => c.key)).toEqual(['me-messages', 'me-reactions', 'me-time', 'me-standout', 'me-compare', 'me-awards']);
+    expect(buildPersonalCards(skew(bundleWith()), 'p1').map((c) => c.key)).toEqual(['me-messages', 'me-reactions', 'me-time', 'me-soulmate', 'me-standout', 'me-compare', 'me-awards']);
   });
 });
 
@@ -299,10 +299,14 @@ describe('personal reactions and partner', () => {
     expect(card.lines.some((l) => /^Reacted to most: .+ \([\d,]+ reactions made\)$/.test(l))).toBe(true);
   });
 
-  it('describes their partner in crime with their own duo, a different one per person', () => {
+  it('shows their Signal Soulmate, with their own duo as the subtitle, a different one per person', () => {
     const b = bundleWith();
-    const plain = buildPersonalCards(b, b.people[0].id).find((c) => c.key === 'me-time')!;
-    expect(plain.lines.some((l) => l.startsWith('Partner in crime: '))).toBe(true);
+    const plain = buildPersonalCards(b, b.people[0].id).find((c) => c.key === 'me-soulmate')!;
+    expect(plain).toMatchObject({ label: 'Signal Soulmate', big: expect.any(String) });
+    expect(plain.subtitle).toBeUndefined();
+    expect(plain.lines[0]).toMatch(new RegExp(`^[\\d,]+ back-and-forths with ${b.people[0].name}$`));
+    // The partner isn't repeated on the "When … texts" card.
+    expect(buildPersonalCards(b, b.people[0].id).find((c) => c.key === 'me-time')!.lines.some((l) => /back-and-forths/.test(l))).toBe(false);
     const withDuos = buildSnapshot(engine.db, {
       filters,
       title: 't',
@@ -313,8 +317,25 @@ describe('personal reactions and partner', () => {
     }).bundle;
     expect(withDuos.duos?.p1).toEqual(['Bonnie', 'Clyde']);
     expect(withDuos.duos?.p2).toEqual(['salt', 'pepper']);
-    const line = buildPersonalCards(withDuos, 'p1').find((c) => c.key === 'me-time')!.lines.find((l) => l.includes('Clyde'));
-    expect(line).toMatch(new RegExp(`^.+ is the Clyde to ${withDuos.people[0].name}'s Bonnie \\([\\d,]+ back-and-forths\\)\\.$`));
+    expect(buildPersonalCards(withDuos, 'p1').find((c) => c.key === 'me-soulmate')!.subtitle).toBe('The Bonnie to your Clyde');
+    expect(buildPersonalCards(withDuos, 'p2').find((c) => c.key === 'me-soulmate')!.subtitle).toBe('The salt to your pepper');
+  });
+
+  it('shows their write-up right before their words of wisdom, or last without one', () => {
+    const b = bundleWith();
+    const p = b.people[0];
+    // A colon early on must not turn the write-up into a "Label: value" line.
+    const text = 'In short: a deadpan summary of a big year.';
+    const withBlurb = { ...b, blurbs: { [p.id]: text } };
+    const cards = buildPersonalCards(withBlurb, p.id);
+    const card = cards.find((c) => c.key === 'me-blurb')!;
+    expect(card).toMatchObject({ label: 'Your year in a nutshell', big: p.name, lines: [text] });
+    expect(cardLayout(card)).toEqual({ caption: undefined, items: [{ kind: 'text', text }], sections: [] });
+    expect(cards[cards.length - 1].key).toBe('me-blurb');
+    const wise = { ...withBlurb, personas: { [p.id]: { wisdom: 'Never trust a ladder.' } } } as unknown as typeof b;
+    const keys = buildPersonalCards(wise, p.id).map((c) => c.key);
+    expect(keys.slice(-2)).toEqual(['me-blurb', 'me-wisdom']);
+    expect(buildPersonalCards(b, p.id).some((c) => c.key === 'me-blurb')).toBe(false);
   });
 });
 
@@ -351,7 +372,9 @@ describe('quizzes', () => {
     expect(at('quiz-chatter')).toBeLessThan(at('chatters'));
     expect(at('quiz-duo')).toBe(at('duos') - 1);
     expect(answer('quiz-duo')).toBe(cards[at('duos')].big);
-    expect(at('quiz-emoji')).toBe(at('emojis') - 1);
+    // The top reactions follow the reaction total, so their quiz comes just before both.
+    expect(at('emojis')).toBe(at('reactions') + 1);
+    expect(at('quiz-emoji')).toBe(at('reactions') - 1);
     expect(answer('quiz-emoji')).toBe(b.analytics.reactions.top_emojis[0].emoji);
   });
 

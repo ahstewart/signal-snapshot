@@ -71,7 +71,7 @@ export interface SnapshotBundle {
     personTimeZones?: Record<string, string>;
     createdAt: number;
     conversations: { id: string; name: string; memberCount: number }[];
-    /** Award keys that get their own story card (max 5). Absent in older bundles: use the default. */
+    /** Award keys that get their own story card (max 10). Absent in older bundles: use the default. */
     featuredAwards?: string[];
     /** The title of the quiz score card. Absent: "How well do you know the group?". */
     quizTitle?: string;

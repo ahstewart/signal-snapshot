@@ -30,6 +30,10 @@ const Label: React.FC<{ children: React.ReactNode }> = ({ children }) => (
 const Big: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <Typography sx={{ fontWeight: 900, fontSize: { xs: '2.6rem', md: '3.8rem' }, lineHeight: 1.05, mt: 2, overflowWrap: 'anywhere' }}>{children}</Typography>
 );
+/** A line above the big text ("The Clyde to your Bonnie"). */
+const Subtitle: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+  <Typography sx={{ fontWeight: 600, fontStyle: 'italic', fontSize: { xs: '1.3rem', md: '1.6rem' }, lineHeight: 1.3, mt: 2, opacity: 0.95 }}>{children}</Typography>
+);
 const Caption: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <Typography sx={{ fontWeight: 500, fontSize: { xs: '1.2rem', md: '1.45rem' }, opacity: 0.92, mt: 0.5 }}>{children}</Typography>
 );
@@ -329,6 +333,7 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
       <Box sx={{ px: { xs: 3, md: 5 }, py: { xs: 4, md: 6 }, display: 'flex', flexDirection: 'column', justifyContent: 'center', minHeight: { xs: 'calc(100vh - 180px)', md: 580 } }}>
         <Label>{card.label}</Label>
         {card.picture && <Portrait picture={card.picture} />}
+        {card.subtitle && <Subtitle>{card.subtitle}</Subtitle>}
         {card.big && <Big>{card.big}</Big>}
         {layout.caption && <Caption>{layout.caption}</Caption>}
         {card.note && card.noteFirst && <Note top>{card.note}</Note>}

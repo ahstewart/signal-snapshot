@@ -16,6 +16,10 @@ import { isImageDataUrl, personFeatures } from './personStats';
 export interface StoryCard {
   key: string;
   label: string;
+  /** A line above the big text, e.g. "The Clyde to your Bonnie". */
+  subtitle?: string;
+  /** The lines are free text (e.g. a write-up): show them as plain paragraphs, never as labels or rankings. */
+  plain?: boolean;
   big?: string;
   lines: string[];
   /**
@@ -180,10 +184,10 @@ export function cardLayout(card: StoryCard): CardLayout {
   const lines = [...card.lines];
   let caption: string | undefined;
   const first = lines[0];
-  if (card.big && first && !first.includes(':') && (/^[\p{Ll}\d]/u.test(first) || first.length <= 40)) caption = lines.shift();
+  if (!card.plain && card.big && first && !first.includes(':') && (/^[\p{Ll}\d]/u.test(first) || first.length <= 40)) caption = lines.shift();
   return {
     caption,
-    items: lines.map(parseCardLine),
+    items: lines.map((l): CardItem => (card.plain ? { kind: 'text', text: l } : parseCardLine(l))),
     sections: (card.sections ?? []).map((s) => ({ title: s.title, items: s.lines.map(s.awards ? parseAwardLine : parseCardLine) })),
   };
 }
@@ -231,18 +235,19 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
     ],
   });
 
-  // Quiz: who sent the most (asked before the leaderboard gives it away).
   const names = people.map((p) => p.name);
-  const chatty = people.filter((p) => p.messages > 0);
-  if (chatty.length >= 3) {
+
+  // Quiz: the top reaction, asked before the reactions cards.
+  const emojis = a.reactions.top_emojis;
+  if (emojis.length >= 3) {
     out.push({
-      key: 'quiz-chatter',
+      key: 'quiz-emoji',
       label: 'Quiz time',
       lines: [],
       quiz: {
-        question: 'Who sent the most messages?',
-        ...choices(chatty[0].name, [...chatty.slice(1, 4).map((p) => p.name), ...shuffled(names, `${meta.title}|chatter`)], `${meta.title}|chatter`),
-        reveal: [`${chatty[0].name}, with ${fmtNum(chatty[0].messages)} messages.`],
+        question: "What was the group's most used reaction?",
+        ...choices(emojis[0].emoji, emojis.slice(1, 4).map((e) => e.emoji), `${meta.title}|emoji`),
+        reveal: [`${emojis[0].emoji}, ${fmtNum(emojis[0].count)} times.`],
       },
     });
   }
@@ -261,6 +266,32 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
         ...(giver?.reactionsGiven ? [`Most generous: ${giver.name} (${fmtNum(giver.reactionsGiven)} given)`] : []),
         ...(receiver?.reactionsReceived ? [`Most reacted to: ${receiver.name} (${fmtNum(receiver.reactionsReceived)} received)`] : []),
       ],
+    });
+  }
+
+  // The group's top reactions, right after the reaction total.
+  if (a.reactions.top_emojis.length) {
+    out.push({
+      key: 'emojis',
+      label: "The group's favorite reactions",
+      big: a.reactions.top_emojis.slice(0, 3).map((e) => e.emoji).join(' '),
+      lines: a.reactions.top_emojis.slice(0, 5).map((e, i) => `#${i + 1}  ${e.emoji}: ${fmtNum(e.count)}`),
+    });
+  }
+
+
+  // Quiz: who sent the most (asked before the leaderboard gives it away).
+  const chatty = people.filter((p) => p.messages > 0);
+  if (chatty.length >= 3) {
+    out.push({
+      key: 'quiz-chatter',
+      label: 'Quiz time',
+      lines: [],
+      quiz: {
+        question: 'Who sent the most messages?',
+        ...choices(chatty[0].name, [...chatty.slice(1, 4).map((p) => p.name), ...shuffled(names, `${meta.title}|chatter`)], `${meta.title}|chatter`),
+        reveal: [`${chatty[0].name}, with ${fmtNum(chatty[0].messages)} messages.`],
+      },
     });
   }
 
@@ -384,28 +415,6 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
     }
   }
 
-  const emojis = a.reactions.top_emojis;
-  if (emojis.length >= 3) {
-    out.push({
-      key: 'quiz-emoji',
-      label: 'Quiz time',
-      lines: [],
-      quiz: {
-        question: "What was the group's most used reaction?",
-        ...choices(emojis[0].emoji, emojis.slice(1, 4).map((e) => e.emoji), `${meta.title}|emoji`),
-        reveal: [`${emojis[0].emoji}, ${fmtNum(emojis[0].count)} times.`],
-      },
-    });
-  }
-  if (a.reactions.top_emojis.length) {
-    out.push({
-      key: 'emojis',
-      label: "The group's favorite reactions",
-      big: a.reactions.top_emojis.slice(0, 3).map((e) => e.emoji).join(' '),
-      lines: a.reactions.top_emojis.slice(0, 5).map((e, i) => `#${i + 1}  ${e.emoji}: ${fmtNum(e.count)}`),
-    });
-  }
-
   // Rankings: their own intro card, then the top 10 for each reaction.
   const rankings = RANKING_DEFS.filter((r) => r.inStory && (a[r.key] ?? []).length > 0);
   if (rankings.length) {
@@ -484,15 +493,6 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
     });
   }
   return out;
-}
-
-/**
- * Who a person talks to most: "Sam is the mayo to Alex's beefsteak tomatoes (42 back-and-forths)." with the
- * creator's duo for that person ("the Clyde to Alex's Bonnie"), else "Partner in crime: Sam (…)".
- */
-function partnerLine(partner: string, person: string, count: number, duo?: [string, string]): string {
-  const n = `${fmtNum(count)} back-and-forths`;
-  return duo ? `${partner} is the ${duo[1]} to ${person}'s ${duo[0]} (${n}).` : `Partner in crime: ${partner} (${n}).`;
 }
 
 /** The quiz verdict, from the share of answers right. */
@@ -578,7 +578,6 @@ export function buildPersonalCards(bundle: SnapshotBundle, personId: string): St
   if (person.messages > 0) {
     const hour = f.hours.reduce((best, c, h) => (c > f.hours[best] ? h : best), 0);
     const day = f.weekdays.reduce((best, c, d) => (c > f.weekdays[best] ? d : best), 0);
-    const partner = talksMostWith(bundle, personId);
     out.push({
       key: 'me-time',
       label: `When ${person.name} texts`,
@@ -587,9 +586,22 @@ export function buildPersonalCards(bundle: SnapshotBundle, personId: string): St
         'peak hour',
         `Favorite day: ${WEEKDAYS[day]}.`,
         ...(f.night >= 0.05 ? [`${Math.round(f.night * 100)}% of their messages were sent between midnight and 5 AM.`] : []),
-        ...(partner ? [partnerLine(name(partner.personId), person.name, partner.count, bundle.duos?.[personId])] : []),
       ],
       note: personTimesNote(bundle, personId),
+    });
+  }
+
+  // Who they talk to most, with the creator's duo for this person when there is one.
+  const soulmate = talksMostWith(bundle, personId);
+  if (soulmate) {
+    const duo = bundle.duos?.[personId];
+    out.push({
+      key: 'me-soulmate',
+      label: 'Signal Soulmate',
+      ...(duo ? { subtitle: `The ${duo[0]} to your ${duo[1]}` } : {}),
+      big: name(soulmate.personId),
+      lines: [`${fmtNum(soulmate.count)} back-and-forths with ${person.name}`],
+      note: 'A back-and-forth is one of them replying within 10 minutes of the other.',
     });
   }
 
@@ -648,6 +660,9 @@ export function buildPersonalCards(bundle: SnapshotBundle, personId: string): St
   if (persona?.animal) {
     out.push({ key: 'me-animal', label: 'Your animal doppelgänger', picture: portrait(persona.animal), big: persona.animal.name, lines: [persona.animal.blurb] });
   }
+  // The creator's write-up about them (e.g. from the local AI script), just before their words of wisdom.
+  const blurb = bundle.blurbs?.[personId]?.trim();
+  if (blurb) out.push({ key: 'me-blurb', label: 'Your year in a nutshell', big: person.name, lines: [blurb], plain: true });
   if (persona?.wisdom) {
     const year = snapshotYear(bundle);
     out.push({ key: 'me-wisdom', label: `Words of wisdom for ${year ? Number(year) + 1 : 'the year ahead'}`, lines: [], quote: persona.wisdom });

@@ -5,7 +5,7 @@
  */
 import type { Award } from '../types';
 
-export const MAX_FEATURED_AWARDS = 5;
+export const MAX_FEATURED_AWARDS = 10;
 
 const HEADLINE_AWARDS = [
   'most_messages_sent',

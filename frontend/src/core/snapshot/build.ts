@@ -19,7 +19,7 @@ export interface SnapshotOptions {
   customAwards?: CustomAwardDef[];
   /** Award keys to leave out. */
   disabledAwards?: string[];
-  /** Award keys to feature in the story (max 5). Default: see defaultFeaturedAwards. */
+  /** Award keys to feature in the story (max 10). Default: see defaultFeaturedAwards. */
   featuredAwards?: string[];
   /** Award key -> new title and/or description for this snapshot. Blank values keep the default. */
   awardOverrides?: Record<string, { title?: string; description?: string }>;

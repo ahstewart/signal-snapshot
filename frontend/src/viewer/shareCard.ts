@@ -273,6 +273,10 @@ export function renderCard(card: StoryCard, index: number, title: string, image?
     gap(40);
     blocks.push({ h: PORTRAIT, draw: (y) => (ctx.save(), drawPortrait(ctx, card.picture!, PAD, y, image), ctx.restore()) });
   }
+  if (card.subtitle) {
+    gap(40);
+    blocks.push(textBlock(ctx, card.subtitle, `italic 600 58px ${FONT}`, 58, INNER, PAD, 0.95, 1.3));
+  }
   if (card.big) {
     // Shrink long names until they fit on at most two lines.
     let size = 150;
