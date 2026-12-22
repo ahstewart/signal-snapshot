@@ -84,6 +84,9 @@ describe('points awards', () => {
   it('ranks by points per 100 messages', () => {
     expect(scores([{ points: 2, words: ['steak'] }])).toEqual({ winner: 'Ann', count: 120, suffix: 'points per 100 messages' });
   });
+  it('counts overlapping words once, as the longest', () => {
+    expect(scores([{ points: 1, words: ['steak', 'the steak', 'steak again'] }])).toMatchObject({ winner: 'Ann', count: 60 });
+  });
   it('ignores links', () => {
     expect(scores([{ points: 1, marks: ['!'] }])).toMatchObject({ winner: 'Bob', count: 60 });
   });

@@ -701,9 +701,16 @@ function habitAwards(
   );
 }
 
-/** Every whole-word use of `k` ("mate" but not "mates"), in any letter case. */
-const wordRegex = (k: string) =>
-  new RegExp(`(?<![\\p{L}\\p{N}_])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'giu');
+/**
+ * Every whole-word use of any of `words` ("mate" but not "mates"), in any letter case. Overlapping entries
+ * count once, as the longest: "Bernie Sanders" is one use, not one of it plus one of "Bernie".
+ */
+const wordsRegex = (words: string[]) => {
+  const alts = [...new Set(words.map((w) => w.trim()).filter(Boolean))]
+    .sort((a, b) => b.length - a.length)
+    .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  return alts.length ? new RegExp(`(?<![\\p{L}\\p{N}_])(?:${alts.join('|')})(?![\\p{L}\\p{N}_])`, 'giu') : null;
+};
 
 /**
  * A 'points' custom award: each rule adds `points` per match, and people are ranked by points per 100
@@ -722,10 +729,10 @@ function pointsAward(
   const add = (id: string, n: number) => {
     if (n) score.set(id, (score.get(id) ?? 0) + n);
   };
-  const words = rules.map((r) => (r.words ?? []).map((w) => w.trim()).filter(Boolean).map(wordRegex));
+  const words = rules.map((r) => wordsRegex(r.words ?? []));
   const marks = rules.map((r) => (r.marks ?? []).filter(Boolean));
   const perMessage = rules.some(
-    (r, i) => words[i].length || marks[i].length || r.hours || r.weekend || r.maxWords != null || r.minWords != null || r.emoji,
+    (r, i) => words[i] || marks[i].length || r.hours || r.weekend || r.maxWords != null || r.minWords != null || r.emoji,
   );
   if (perMessage) {
     const s = messageScope(f);
@@ -741,7 +748,8 @@ function pointsAward(
         const wordCount = text.match(/[\p{L}\p{N}']+/gu)?.length ?? 0;
         rules.forEach((r, i) => {
           let n = 0;
-          if (words[i].length) n = words[i].reduce((sum, re) => sum + (text.match(re)?.length ?? 0), 0);
+          const re = words[i];
+          if (re) n = text.match(re)?.length ?? 0;
           else if (marks[i].length) n = marks[i].reduce((sum, mk) => sum + text.split(mk).length - 1, 0);
           else if (r.hours) {
             const [from, to] = r.hours;
@@ -928,14 +936,14 @@ function computeAwards(
       // Every use counts, as a whole word ("mate" but not "mates"), in any letter case.
       const likes = kws.map(() => `m.body LIKE ? ESCAPE '\\'`).join(' OR ');
       const kwParams = kws.map((k) => `%${k.replace(/[\\%_]/g, (c) => '\\' + c)}%`);
-      const res = kws.map(wordRegex);
+      const re = wordsRegex(kws)!;
       const uses = new Map<string, number>();
       for (const row of all<{ id: string; body: string }>(
         db,
         `SELECT m.author_id AS id, m.body AS body FROM message m WHERE ${s.sql} AND m.author_id IS NOT NULL AND (${likes})`,
         [...s.params, ...kwParams],
       )) {
-        const n = res.reduce((sum, re) => sum + (row.body.match(re)?.length ?? 0), 0);
+        const n = row.body.match(re)?.length ?? 0;
         if (n) uses.set(row.id, (uses.get(row.id) ?? 0) + n);
       }
       set(`custom:${def.id}`, [...uses.entries()], false, d);
