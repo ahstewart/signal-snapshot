@@ -23,7 +23,7 @@ import { Close as CloseIcon, Delete as DeleteIcon, Star as StarIcon, StarBorder 
 import { defaultFeaturedAwards, MAX_FEATURED_AWARDS } from '../core/snapshot/featured';
 import type { BuiltSnapshot, SnapshotOptions } from '../core/snapshot/build';
 import { encodeSnapshotFile, encryptSnapshot, newSnapshotId } from '../core/snapshot/codec';
-import type { Award, Conversation, CustomAwardDef, Filters, User } from '../core/types';
+import type { Award, Conversation, CustomAwardDef, Filters, PointRule, User } from '../core/types';
 import { SnapshotView } from '../viewer/SnapshotViewer';
 import { assignPersonas, type PersonaOverride, type PickOverride } from './personas';
 import { snapshotYear } from '../viewer/storyCards';
@@ -40,7 +40,15 @@ interface Props {
   defaultConversationIds: string[];
 }
 
-type CustomAwardDraft = { title: string; type: CustomAwardDef['type']; values: string };
+/** A custom award as edited here and stored in settings files. 'points' awards only come from a file (their rules). */
+type CustomAwardDraft = {
+  title: string;
+  type: CustomAwardDef['type'];
+  values?: string;
+  description?: string;
+  suffix?: string;
+  rules?: PointRule[];
+};
 
 interface BuilderSettings {
   version: 1;
@@ -74,8 +82,9 @@ const LOCAL_AWARD_NAMES: AwardOverrides =
   Object.values(import.meta.glob<{ default: AwardOverrides }>('../local/award-names.json', { eager: true }))[0]?.default ?? {};
 
 /**
- * The owner's own custom awards: src/local/custom-awards.json ([{ title, type, values }], the same shape
- * as the custom award editor), gitignored like the award names. They start every Wrapped and are added
+ * The owner's own custom awards: src/local/custom-awards.json ([{ title, type, values, description?, suffix? }],
+ * the same shape as the custom award editor), gitignored like the award names. 'points' awards have `rules`
+ * (see PointRule) instead of `values` and can only come from a file. They start every Wrapped and are added
  * to loaded settings that don't already have an award with the same title.
  */
 const LOCAL_CUSTOM_AWARDS: CustomAwardDraft[] =
@@ -156,10 +165,16 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
   const customAwards: CustomAwardDef[] = useMemo(
     () =>
       settings.customAwards
-        .filter((a) => a.title.trim() && a.values.trim())
-        .map((a, i) => {
-          const values = a.values.split(',').map((v) => v.trim()).filter(Boolean);
-          const base = { id: `${i + 1}-${slug(a.title)}`, title: a.title.trim() };
+        .filter((a) => a.title.trim() && (a.type === 'points' ? a.rules?.length : a.values?.trim()))
+        .map((a, i): CustomAwardDef => {
+          const values = (a.values ?? '').split(',').map((v) => v.trim()).filter(Boolean);
+          const base = {
+            id: `${i + 1}-${slug(a.title)}`,
+            title: a.title.trim(),
+            ...(a.description?.trim() ? { description: a.description.trim() } : {}),
+            ...(a.suffix?.trim() ? { suffix: a.suffix.trim() } : {}),
+          };
+          if (a.type === 'points') return { ...base, type: 'points', rules: a.rules ?? [] };
           return a.type === 'keyword' ? { ...base, type: 'keyword', keywords: values } : { ...base, type: a.type, emojis: values };
         }),
     [settings.customAwards],
@@ -524,14 +539,21 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
                     <MenuItem value="keyword">Messages containing</MenuItem>
                     <MenuItem value="reaction_given">Reactions given</MenuItem>
                     <MenuItem value="reaction_received">Reactions received</MenuItem>
+                    {a.type === 'points' && <MenuItem value="points">Points formula</MenuItem>}
                   </Select>
-                  <TextField
-                    size="small"
-                    sx={{ flex: 1, minWidth: 180 }}
-                    label={a.type === 'keyword' ? 'Words (comma-separated)' : 'Emojis (comma-separated)'}
-                    value={a.values}
-                    onChange={(e) => set('customAwards', settings.customAwards.map((x, k) => (k === i ? { ...x, values: e.target.value } : x)))}
-                  />
+                  {a.type === 'points' ? (
+                    <Typography variant="body2" color="text.secondary" sx={{ flex: 1, minWidth: 180 }}>
+                      {a.rules?.length ?? 0} scoring rules from a settings file, ranked per 100 messages
+                    </Typography>
+                  ) : (
+                    <TextField
+                      size="small"
+                      sx={{ flex: 1, minWidth: 180 }}
+                      label={a.type === 'keyword' ? 'Words (comma-separated)' : 'Emojis (comma-separated)'}
+                      value={a.values ?? ''}
+                      onChange={(e) => set('customAwards', settings.customAwards.map((x, k) => (k === i ? { ...x, values: e.target.value } : x)))}
+                    />
+                  )}
                   <IconButton aria-label="Remove award" onClick={() => set('customAwards', settings.customAwards.filter((_, k) => k !== i))}>
                     <DeleteIcon />
                   </IconButton>

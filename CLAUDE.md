@@ -104,7 +104,8 @@ or link to it (whoever owns it now controls those links).
 - **`frontend/src/local/` is gitignored** and holds the owner's private builder defaults. Today that's
   `award-names.json` (`{ awardKey: { title, description } }`), the starting `awardOverrides` for every
   Wrapped, and `custom-awards.json` (`[{ title, type, values }]`), the starting custom awards (keyword awards
-  count whole-word uses in any case). Put group in-jokes there, never in tracked code. The deploy check also fails if any string from
+  count whole-word uses in any case; `"type": "points"` awards have `rules` instead of `values`, see `PointRule` in
+  `core/types.ts`, and rank by points per 100 messages). Put group in-jokes there, never in tracked code. The deploy check also fails if any string from
   it shows up in the public build.
 - `/app/{summary,groupchats,oneonones,individual,snapshot}` is the live app. `snapshot` is the
     Wrapped builder (`components/SnapshotBuilder.tsx`).

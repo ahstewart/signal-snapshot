@@ -17,7 +17,34 @@ export interface Filters {
 
 export type CustomAwardDef =
   | { id: string; title: string; description?: string; suffix?: string; type: 'keyword'; keywords: string[] }
-  | { id: string; title: string; description?: string; suffix?: string; type: 'reaction_given' | 'reaction_received'; emojis: string[] };
+  | { id: string; title: string; description?: string; suffix?: string; type: 'reaction_given' | 'reaction_received'; emojis: string[] }
+  | { id: string; title: string; description?: string; suffix?: string; type: 'points'; rules: PointRule[] };
+
+/**
+ * One ingredient of a 'points' custom award: `points` for every match of its single condition.
+ * People are ranked by points per 100 messages they sent (only people who sent enough messages).
+ */
+export interface PointRule {
+  points: number;
+  /** Each whole-word use of these words or phrases, in any letter case. */
+  words?: string[];
+  /** Each of these reactions given to someone else's message. */
+  reactionsGiven?: string[];
+  /** Each of these reactions received from someone else. */
+  reactionsReceived?: string[];
+  /** Each message sent in these local hours: [from, to), wrapping past midnight when from > to. */
+  hours?: [number, number];
+  /** Each message sent on a Saturday or Sunday. */
+  weekend?: boolean;
+  /** Each text message of at most this many words. */
+  maxWords?: number;
+  /** Each text message of at least this many words. */
+  minWords?: number;
+  /** Each occurrence of these characters or strings ("!", "...") in message text. */
+  marks?: string[];
+  /** Each emoji typed in message text. */
+  emoji?: boolean;
+}
 
 export interface Conversation {
   id: string;

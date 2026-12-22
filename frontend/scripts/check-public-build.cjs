@@ -16,8 +16,9 @@ const MARKERS = ['Create Wrapped', 'Create encrypted link', 'Show assignments', 
 const LOCAL = [];
 const localDir = path.resolve(__dirname, '..', 'src', 'local');
 // A custom award's "type" ("keyword"…) is structure, not content, and the public engine uses the same words;
-// an "emoji" (🏆…) can appear in public code too.
-const SKIP = new Set(['type', 'emoji']);
+// an "emoji" (🏆…) can appear in public code too. A points award's "rules" are scoring ingredients ("!", "❤️",
+// everyday words) that public code can contain; the award's title and description are still checked.
+const SKIP = new Set(['type', 'emoji', 'rules']);
 const strings = (v) =>
   typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => (SKIP.has(k) ? [] : strings(x))) : [];
 if (fs.existsSync(localDir)) {

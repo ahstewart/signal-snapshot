@@ -14,6 +14,7 @@ import type {
   Award,
   Conversation,
   CustomAwardDef,
+  PointRule,
   DirectChatStats,
   EmotionUserData,
   Filters,
@@ -700,6 +701,79 @@ function habitAwards(
   );
 }
 
+/** Every whole-word use of `k` ("mate" but not "mates"), in any letter case. */
+const wordRegex = (k: string) =>
+  new RegExp(`(?<![\\p{L}\\p{N}_])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'giu');
+
+/**
+ * A 'points' custom award: each rule adds `points` per match, and people are ranked by points per 100
+ * messages they sent. Only people with at least `minMsgs` messages are ranked. Links are ignored.
+ */
+function pointsAward(
+  db: Database,
+  f: Filters,
+  rawRules: PointRule[],
+  reactions: ReactionRow[],
+  msgsBy: Map<string, number>,
+  minMsgs: number,
+): [string, number][] {
+  const rules = rawRules.filter((r) => Number.isFinite(r.points) && r.points !== 0);
+  const score = new Map<string, number>();
+  const add = (id: string, n: number) => {
+    if (n) score.set(id, (score.get(id) ?? 0) + n);
+  };
+  const words = rules.map((r) => (r.words ?? []).map((w) => w.trim()).filter(Boolean).map(wordRegex));
+  const marks = rules.map((r) => (r.marks ?? []).filter(Boolean));
+  const perMessage = rules.some(
+    (r, i) => words[i].length || marks[i].length || r.hours || r.weekend || r.maxWords != null || r.minWords != null || r.emoji,
+  );
+  if (perMessage) {
+    const s = messageScope(f);
+    const stmt = db.prepare(
+      `SELECT m.author_id, m.body, local_hour(m.sent_at, ?), local_dow(m.sent_at, ?) FROM message m
+       WHERE ${s.sql} AND m.author_id IS NOT NULL AND m.kind != 'deleted'`,
+    );
+    try {
+      stmt.bind([f.timeZone, f.timeZone, ...s.params]);
+      while (stmt.step()) {
+        const [id, body, hour, dow] = stmt.get() as [string, string | null, number, number];
+        const text = (body ?? '').replace(URL_RE, ' ');
+        const wordCount = text.match(/[\p{L}\p{N}']+/gu)?.length ?? 0;
+        rules.forEach((r, i) => {
+          let n = 0;
+          if (words[i].length) n = words[i].reduce((sum, re) => sum + (text.match(re)?.length ?? 0), 0);
+          else if (marks[i].length) n = marks[i].reduce((sum, mk) => sum + text.split(mk).length - 1, 0);
+          else if (r.hours) {
+            const [from, to] = r.hours;
+            n = (from <= to ? hour >= from && hour < to : hour >= from || hour < to) ? 1 : 0;
+          } else if (r.weekend) n = dow === 0 || dow === 6 ? 1 : 0;
+          else if (r.maxWords != null) n = wordCount > 0 && wordCount <= r.maxWords ? 1 : 0;
+          else if (r.minWords != null) n = wordCount >= r.minWords ? 1 : 0;
+          else if (r.emoji) n = text.match(EMOJI_RE)?.length ?? 0;
+          add(id, n * r.points);
+        });
+      }
+    } finally {
+      stmt.free();
+    }
+  }
+  const given = rules.map((r) => new Set((r.reactionsGiven ?? []).map(emojiKey)));
+  const received = rules.map((r) => new Set((r.reactionsReceived ?? []).map(emojiKey)));
+  if (given.some((g) => g.size) || received.some((g) => g.size)) {
+    for (const r of reactions) {
+      if (r.author === r.reactor) continue;
+      const k = emojiKey(r.emoji);
+      rules.forEach((rule, i) => {
+        if (given[i].has(k)) add(r.reactor, rule.points);
+        if (received[i].has(k)) add(r.author, rule.points);
+      });
+    }
+  }
+  return [...score.entries()]
+    .filter(([id]) => (msgsBy.get(id) ?? 0) >= minMsgs)
+    .map(([id, p]) => [id, round((p * 100) / msgsBy.get(id)!, 1)] as [string, number]);
+}
+
 function computeAwards(
   db: Database,
   f: Filters,
@@ -854,7 +928,7 @@ function computeAwards(
       // Every use counts, as a whole word ("mate" but not "mates"), in any letter case.
       const likes = kws.map(() => `m.body LIKE ? ESCAPE '\\'`).join(' OR ');
       const kwParams = kws.map((k) => `%${k.replace(/[\\%_]/g, (c) => '\\' + c)}%`);
-      const res = kws.map((k) => new RegExp(`(?<![\\p{L}\\p{N}_])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}\\p{N}_])`, 'giu'));
+      const res = kws.map(wordRegex);
       const uses = new Map<string, number>();
       for (const row of all<{ id: string; body: string }>(
         db,
@@ -865,6 +939,12 @@ function computeAwards(
         if (n) uses.set(row.id, (uses.get(row.id) ?? 0) + n);
       }
       set(`custom:${def.id}`, [...uses.entries()], false, d);
+    } else if (def.type === 'points') {
+      set(`custom:${def.id}`, pointsAward(db, f, def.rules, reactions, msgsBy, minMsgs), false, {
+        title: def.title,
+        suffix: def.suffix ?? 'points per 100 messages',
+        description: def.description ?? 'Scored highest on a very scientific formula',
+      });
     } else {
       const d: AwardDef = { title: def.title, suffix: def.suffix ?? '', description: def.description ?? '' };
       const keys = new Set(def.emojis.map(emojiKey));
