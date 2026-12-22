@@ -173,7 +173,7 @@ const CubeExplorer: React.FC<{ bundle: SnapshotBundle; initialPerson?: string }>
           <RankedBars title={`${who} gets most reactions from`} rows={reactRows.from} color={ACCENT.glance} />
           {favourites.length > 0 && (
             <Typography sx={{ gridColumn: '1 / -1' }}>
-              Favourite reactions: <span style={{ fontSize: '1.2rem' }}>{favourites.map((e) => `${e.emoji} ${fmtNum(e.count)}`).join('   ')}</span>
+              Favorite reactions: <span style={{ fontSize: '1.2rem' }}>{favourites.map((e) => `${e.emoji} ${fmtNum(e.count)}`).join('   ')}</span>
             </Typography>
           )}
         </Box>

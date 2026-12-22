@@ -7,7 +7,7 @@ import { loadSql } from '../core/testing/signalDb';
 import { ANIMALS, assignPersonas, UNITS, WISDOM } from '../components/personas';
 import { personFeatures, type PersonFeatures } from './personStats';
 import { compareToGroup } from './compare';
-import { buildPersonalCards, buildStoryCards, cardLayout, parseCardLine } from './storyCards';
+import { buildPersonalCards, buildStoryCards, cardLayout, parseCardLine, quizScoreCard } from './storyCards';
 
 /** The Wrapped story's structure: welcome, separate messages/reactions, runner-ups, rankings, a few awards. */
 let engine: Engine;
@@ -288,13 +288,43 @@ describe('card layout', () => {
   });
 });
 
+describe('personal reactions and partner', () => {
+  it('lists up to 10 of their reactions and says received and made', () => {
+    const b = bundleWith();
+    const p = b.people[0];
+    const card = buildPersonalCards(b, p.id).find((c) => c.key === 'me-reactions')!;
+    const given = b.cube.topEmojiGiven[p.id];
+    expect(card.sections?.[0]?.lines).toEqual(given.slice(0, 10).map((e, k) => `#${k + 1}  ${e.emoji}: ${e.count.toLocaleString()}`));
+    expect(card.lines.some((l) => /^Biggest fan: .+ \([\d,]+ reactions received\)$/.test(l))).toBe(true);
+    expect(card.lines.some((l) => /^Reacted to most: .+ \([\d,]+ reactions made\)$/.test(l))).toBe(true);
+  });
+
+  it('describes their partner in crime with their own duo, a different one per person', () => {
+    const b = bundleWith();
+    const plain = buildPersonalCards(b, b.people[0].id).find((c) => c.key === 'me-time')!;
+    expect(plain.lines.some((l) => l.startsWith('Partner in crime: '))).toBe(true);
+    const withDuos = buildSnapshot(engine.db, {
+      filters,
+      title: 't',
+      duos: [
+        ['Bonnie', 'Clyde'],
+        ['salt', 'pepper'],
+      ],
+    }).bundle;
+    expect(withDuos.duos?.p1).toEqual(['Bonnie', 'Clyde']);
+    expect(withDuos.duos?.p2).toEqual(['salt', 'pepper']);
+    const line = buildPersonalCards(withDuos, 'p1').find((c) => c.key === 'me-time')!.lines.find((l) => l.includes('Clyde'));
+    expect(line).toMatch(new RegExp(`^.+ is the Clyde to ${withDuos.people[0].name}'s Bonnie \\([\\d,]+ back-and-forths\\)\\.$`));
+  });
+});
+
 describe('quizzes', () => {
-  it('sprinkles up to three quizzes with a valid, stable right answer', () => {
+  it('sprinkles up to six quizzes with a valid, stable right answer', () => {
     const b = bundleWith({ featuredAwards: ['most_messages_sent'] });
     const cards = buildStoryCards(b);
     const quizzes = cards.filter((c) => c.quiz);
-    expect(quizzes.length).toBeGreaterThanOrEqual(2); // the day quiz needs a 5-message day
-    expect(quizzes.length).toBeLessThanOrEqual(3);
+    expect(quizzes.length).toBeGreaterThanOrEqual(5); // the day quiz needs a 5-message day
+    expect(quizzes.length).toBeLessThanOrEqual(6);
     for (const c of quizzes) {
       const q = c.quiz!;
       expect(new Set(q.options).size).toBe(q.options.length);
@@ -307,6 +337,43 @@ describe('quizzes', () => {
     expect(buildStoryCards(b).filter((c) => c.quiz).map((c) => c.quiz)).toEqual(quizzes.map((c) => c.quiz));
     // Not bunched together: quizzes never follow each other.
     cards.forEach((c, k) => expect(Boolean(c.quiz && cards[k + 1]?.quiz)).toBe(false));
+  });
+
+  it('asks who sent the most, the chattiest duo and the top reaction before the cards that answer them', () => {
+    const b = bundleWith();
+    const cards = buildStoryCards(b);
+    const at = (key: string) => cards.findIndex((c) => c.key === key);
+    const answer = (key: string) => {
+      const q = cards[at(key)].quiz!;
+      return q.options[q.answer];
+    };
+    expect(answer('quiz-chatter')).toBe(b.people[0].name);
+    expect(at('quiz-chatter')).toBeLessThan(at('chatters'));
+    expect(at('quiz-duo')).toBe(at('duos') - 1);
+    expect(answer('quiz-duo')).toBe(cards[at('duos')].big);
+    expect(at('quiz-emoji')).toBe(at('emojis') - 1);
+    expect(answer('quiz-emoji')).toBe(b.analytics.reactions.top_emojis[0].emoji);
+  });
+
+  it('scores the viewer\'s answers on a shareable card', () => {
+    const b = { ...bundleWith(), meta: { ...bundleWith().meta, quizTitle: 'How well do you know them?' } };
+    const cards = buildStoryCards(b);
+    const quizzes = cards.filter((c) => c.quiz);
+    expect(quizScoreCard(b, cards, {}, 'Ann')).toBeNull();
+    // First right, second wrong, the rest skipped.
+    const [q1, q2] = quizzes;
+    const picks = { [q1.key]: q1.quiz!.answer, [q2.key]: (q2.quiz!.answer + 1) % q2.quiz!.options.length };
+    const card = quizScoreCard(b, cards, picks, 'Ann')!;
+    expect(card).toMatchObject({ key: 'me-quiz', label: 'How well do you know them?', big: `1/${quizzes.length}` });
+    expect(card.lines[0]).toBe("Ann's quiz score");
+    expect(card.sections![0].lines).toEqual([`✓ ${q1.quiz!.question}`, `✗ ${q2.quiz!.question}`, ...quizzes.slice(2).map((c) => `– ${c.quiz!.question}`)]);
+    expect(card.note).toBe(`${quizzes.length - 2} skipped.`);
+    const all = Object.fromEntries(quizzes.map((c) => [c.key, c.quiz!.answer]));
+    expect(quizScoreCard({ ...b, meta: { ...b.meta, quizTitle: undefined } }, cards, all, 'Ann')).toMatchObject({
+      label: 'How well do you know the group?',
+      big: `${quizzes.length}/${quizzes.length}`,
+      lines: ["Ann's quiz score", expect.stringMatching(/^A perfect score/)],
+    });
   });
 
   it('asks about the busiest single day, the Funniest ranking and an award without its own card', () => {

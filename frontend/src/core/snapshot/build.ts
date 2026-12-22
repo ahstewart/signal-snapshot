@@ -37,6 +37,13 @@ export interface SnapshotOptions {
   includeSignatureWords?: boolean;
   /** Words to leave out of everyone's signature words (lower case). */
   excludedWords?: string[];
+  /** Title of the quiz score card. */
+  quizTitle?: string;
+  /**
+   * Pairs like ["Bonnie", "Clyde"]: each person gets the next one, in people order, so their partner in
+   * crime reads "the Clyde to <name>'s Bonnie". Repeats only when there are more people than pairs.
+   */
+  duos?: [string, string][];
 }
 
 /** The snapshot plus the mapping back to real ids (kept by the builder UI, never exported). */
@@ -126,6 +133,7 @@ function build(db: Database, opts: SnapshotOptions): BuiltSnapshot {
     if (pid.has(real) && text.trim()) blurbs[pid.get(real)!] = text.trim();
   }
 
+  const duos = (opts.duos ?? []).filter((d) => Array.isArray(d) && d.length === 2 && d[0]?.trim() && d[1]?.trim()).map(([x, y]) => [x.trim(), y.trim()] as [string, string]);
   const personTimeZones: Record<string, string> = {};
   for (const [real, zone] of Object.entries(f.personTimeZones ?? {})) {
     if (pid.has(real) && zone && zone !== f.timeZone) personTimeZones[pid.get(real)!] = zone;
@@ -151,12 +159,14 @@ function build(db: Database, opts: SnapshotOptions): BuiltSnapshot {
       createdAt: Date.now(),
       conversations: conversations.map((c) => ({ id: cid.get(c.id) ?? c.id, name: c.name, memberCount: c.members })),
       featuredAwards: featuredAwards(analytics.awards, opts.featuredAwards),
+      ...(opts.quizTitle?.trim() ? { quizTitle: opts.quizTitle.trim() } : {}),
     },
     people: snapshotPeople,
     analytics,
     cube: buildCube(db, f, index, pid),
     individual,
     blurbs,
+    ...(duos.length ? { duos: Object.fromEntries(snapshotPeople.map((p, i) => [p.id, duos[i % duos.length]])) } : {}),
     ...(opts.includeSignatureWords ? { words: buildWords(db, f, pid, opts.excludedWords ?? []) } : {}),
   };
   return { bundle, realIdByPersonId };
@@ -239,7 +249,7 @@ function buildCube(db: Database, f: Filters, index: Map<string, number>, pid: Ma
     }
   }
   const top = (m: Map<string, { emoji: string; count: number }[]>) =>
-    Object.fromEntries([...m.entries()].map(([k, v]) => [k, mergeEmojiCounts(v).slice(0, 5)]));
+    Object.fromEntries([...m.entries()].map(([k, v]) => [k, mergeEmojiCounts(v).slice(0, 10)]));
 
   return {
     days,

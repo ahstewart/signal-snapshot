@@ -144,7 +144,7 @@ const PersonView: React.FC<{ bundle: SnapshotBundle; personId: string }> = ({ bu
           <Stat label="Messages sent" value={fmtNum(person.messages)} icon={<ChatIcon fontSize="small" />} color="#4776e6" hint={hint(rate(person.messages), `${share}% of the chat`)} />
           <Stat label="Reactions given" value={fmtNum(person.reactionsGiven)} icon={<ThumbIcon fontSize="small" />} color="#1d976c" hint={hint(rate(person.reactionsGiven))} />
           <Stat label="Reactions received" value={fmtNum(person.reactionsReceived)} icon={<HeartIcon fontSize="small" />} color="#e0457b" hint={hint(rate(person.reactionsReceived), 'from other people')} />
-          <Stat label="Favourite day" value={stats?.mostPopularDay || '–'} icon={<CalendarIcon fontSize="small" />} color="#c98a00" hint="the day of the week they text most" />
+          <Stat label="Favorite day" value={stats?.mostPopularDay || '–'} icon={<CalendarIcon fontSize="small" />} color="#c98a00" hint="the day of the week they text most" />
           <Stat label="Peak hour" value={hasTimes ? fmtHour(peakHour) : '–'} icon={<TimeIcon fontSize="small" />} color="#7b4fe0" hint={bundle.meta.timeZone} />
           <Stat
             label="Talks most with"

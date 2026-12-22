@@ -105,7 +105,8 @@ or link to it (whoever owns it now controls those links).
   `award-names.json` (`{ awardKey: { title, description } }`), the starting `awardOverrides` for every
   Wrapped, and `custom-awards.json` (`[{ title, type, values }]`), the starting custom awards (keyword awards
   count whole-word uses in any case; `"type": "points"` awards have `rules` instead of `values`, see `PointRule` in
-  `core/types.ts`, and rank by points per 100 messages). Put group in-jokes there, never in tracked code. The deploy check also fails if any string from
+  `core/types.ts`, and rank by points per 100 messages). `wrapped-extras.json` (`{ quizTitle, duos: [["Bonnie", "Clyde"], …] }`) sets the quiz score title and
+  each person's partner-in-crime duo ("the Clyde to <name>'s Bonnie", one per person in order). Put group in-jokes there, never in tracked code. The deploy check also fails if any string from
   it shows up in the public build.
 - `/app/{summary,groupchats,oneonones,individual,snapshot}` is the live app. `snapshot` is the
     Wrapped builder (`components/SnapshotBuilder.tsx`).
@@ -125,8 +126,10 @@ or link to it (whoever owns it now controls those links).
     `excludedPeople` leaves people out as if they had never been in the chat (`core/snapshot/exclude.ts`:
     deletes their messages, reactions, mentions, events and quotes inside a savepoint that is always rolled
     back). The builder's award preview uses the same path (`engine.analytics(..., { excludedPeople })`).
-    The story has up to 3 quizzes (`quiz` cards in `storyCards.ts`: busiest single day, top of Funniest, an award
-    without its own card), with deterministic options. Every included award shows on the Explore and People tabs; only up to 5 starred ones
+    The story has up to 6 quizzes (`quiz` cards in `storyCards.ts`: who sent the most, busiest single day,
+    chattiest duo, top reaction, top of Funniest, an award without its own card), each before the card that gives it
+    away, with deterministic options. After the viewer picks their name, `quizScoreCard` shows their score as a
+    shareable card (title: `meta.quizTitle`). Every included award shows on the Explore and People tabs; only up to 5 starred ones
     (`meta.featuredAwards`, defaults in `core/snapshot/featured.ts`) get their own story card.
     Tests in `snapshot.test.ts` check nothing else leaks; keep them passing when adding fields.
   - `core/snapshot/codec.ts`: `.snap` = AES-256-GCM(gzip(JSON)), key in the link; `.snapshot` = plain

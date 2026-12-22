@@ -231,6 +231,22 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
     ],
   });
 
+  // Quiz: who sent the most (asked before the leaderboard gives it away).
+  const names = people.map((p) => p.name);
+  const chatty = people.filter((p) => p.messages > 0);
+  if (chatty.length >= 3) {
+    out.push({
+      key: 'quiz-chatter',
+      label: 'Quiz time',
+      lines: [],
+      quiz: {
+        question: 'Who sent the most messages?',
+        ...choices(chatty[0].name, [...chatty.slice(1, 4).map((p) => p.name), ...shuffled(names, `${meta.title}|chatter`)], `${meta.title}|chatter`),
+        reveal: [`${chatty[0].name}, with ${fmtNum(chatty[0].messages)} messages.`],
+      },
+    });
+  }
+
   const totalReactions = a.reactions.total_reactions;
   if (totalReactions > 0) {
     const giver = [...people].sort((x, y) => y.reactionsGiven - x.reactionsGiven)[0];
@@ -284,7 +300,6 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
   }
 
   // Quiz: the most messages one person sent in a day.
-  const names = people.map((p) => p.name);
   let topDay: [number, number, number] | null = null;
   for (const row of bundle.cube.messagesByPersonDay) if (!topDay || row[2] > topDay[2]) topDay = row;
   if (topDay && topDay[2] >= 5 && people.length >= 2) {
@@ -314,6 +329,7 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
             label: 'Monthly MVPs',
             lines: shown.map((m) => `${fmtShortMonth(m.month)}${multiYear ? ` ${m.month.slice(2, 4)}` : ''}: ${name(m.personId)} (${fmtNum(m.messages)})`),
             note: 'Who sent the most messages each month.',
+            noteFirst: true,
           },
     );
   }
@@ -322,13 +338,27 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
   if (top.length) {
     out.push({
       key: 'chatters',
-      label: 'Top chatters',
+      label: 'Message leaderboard',
       lines: top.map((p, i) => `#${i + 1}  ${p.name}: ${fmtNum(p.messages)} (${pct(p.messages, totalMessages)}%)`),
       note: 'Messages sent, and each person’s share of the whole chat. Every text, photo, GIF, sticker, poll and voice note counts as one message; reactions don’t count.',
+      noteFirst: true,
     });
   }
 
   const pairs = conversationPairs(bundle);
+  if (pairs.length >= 3 && people.length > 2) {
+    const pair = (p: (typeof pairs)[number]) => `${name(p.a)} & ${name(p.b)}`;
+    out.push({
+      key: 'quiz-duo',
+      label: 'Quiz time',
+      lines: [],
+      quiz: {
+        question: 'Which two talked to each other the most?',
+        ...choices(pair(pairs[0]), pairs.slice(1, 4).map(pair), `${meta.title}|duo`),
+        reveal: [`${pair(pairs[0])}, with ${fmtNum(pairs[0].count)} back-and-forths.`],
+      },
+    });
+  }
   if (pairs.length && people.length > 2) {
     const runners = pairs.slice(1, 5);
     out.push({
@@ -349,14 +379,28 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
         label: "What's your word?",
         lines: rows.map((p) => `${p.name}: "${bundle.words![p.id][0].word}"`),
         note: "Not the word each person uses most, but the one they use far more than everyone else in the chat.",
+        noteFirst: true,
       });
     }
   }
 
+  const emojis = a.reactions.top_emojis;
+  if (emojis.length >= 3) {
+    out.push({
+      key: 'quiz-emoji',
+      label: 'Quiz time',
+      lines: [],
+      quiz: {
+        question: "What was the group's most used reaction?",
+        ...choices(emojis[0].emoji, emojis.slice(1, 4).map((e) => e.emoji), `${meta.title}|emoji`),
+        reveal: [`${emojis[0].emoji}, ${fmtNum(emojis[0].count)} times.`],
+      },
+    });
+  }
   if (a.reactions.top_emojis.length) {
     out.push({
       key: 'emojis',
-      label: "The group's favourite reactions",
+      label: "The group's favorite reactions",
       big: a.reactions.top_emojis.slice(0, 3).map((e) => e.emoji).join(' '),
       lines: a.reactions.top_emojis.slice(0, 5).map((e, i) => `#${i + 1}  ${e.emoji}: ${fmtNum(e.count)}`),
     });
@@ -442,6 +486,47 @@ export function buildStoryCards(bundle: SnapshotBundle): StoryCard[] {
   return out;
 }
 
+/**
+ * Who a person talks to most: "Sam is the mayo to Alex's beefsteak tomatoes (42 back-and-forths)." with the
+ * creator's duo for that person ("the Clyde to Alex's Bonnie"), else "Partner in crime: Sam (…)".
+ */
+function partnerLine(partner: string, person: string, count: number, duo?: [string, string]): string {
+  const n = `${fmtNum(count)} back-and-forths`;
+  return duo ? `${partner} is the ${duo[1]} to ${person}'s ${duo[0]} (${n}).` : `Partner in crime: ${partner} (${n}).`;
+}
+
+/** The quiz verdict, from the share of answers right. */
+function quizVerdict(name: string, share: number): string {
+  if (share === 1) return `A perfect score. ${name} has either been paying attention or cheating.`;
+  if (share >= 2 / 3) return `${name} knows the group well. Possibly too well.`;
+  if (share >= 1 / 3) return `${name} has clearly been skimming the chat.`;
+  return `${name} has never opened this chat in their life.`;
+}
+
+/**
+ * The viewer's quiz results, shareable as an image: how many of the story's quizzes they got right.
+ * `picks` = quiz card key -> option index tapped. Null until they've answered at least one.
+ */
+export function quizScoreCard(bundle: SnapshotBundle, cards: StoryCard[], picks: Record<string, number>, personName: string): StoryCard | null {
+  const quizzes = cards.filter((c) => c.quiz);
+  if (!quizzes.some((c) => picks[c.key] != null)) return null;
+  const right = quizzes.filter((c) => picks[c.key] === c.quiz!.answer).length;
+  const skipped = quizzes.filter((c) => picks[c.key] == null).length;
+  return {
+    key: 'me-quiz',
+    label: bundle.meta.quizTitle?.trim() || 'How well do you know the group?',
+    big: `${right}/${quizzes.length}`,
+    lines: [`${personName}'s quiz score`, quizVerdict(personName, right / quizzes.length)],
+    sections: [
+      {
+        title: 'The questions',
+        lines: quizzes.map((c) => `${picks[c.key] == null ? '–' : picks[c.key] === c.quiz!.answer ? '✓' : '✗'} ${c.quiz!.question}`),
+      },
+    ],
+    ...(skipped ? { note: `${skipped} skipped.` } : {}),
+  };
+}
+
 const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 /**
@@ -472,6 +557,7 @@ export function buildPersonalCards(bundle: SnapshotBundle, personId: string): St
   });
 
   const ind = bundle.individual[personId];
+  const given = (bundle.cube.topEmojiGiven[personId] ?? []).slice(0, 10);
   if (person.reactionsGiven || person.reactionsReceived) {
     out.push({
       key: 'me-reactions',
@@ -480,9 +566,12 @@ export function buildPersonalCards(bundle: SnapshotBundle, personId: string): St
       lines: [
         ...(f.topEmoji ? [`${f.name}'s go-to reaction`] : []),
         `Gave ${fmtNum(person.reactionsGiven)}, received ${fmtNum(person.reactionsReceived)}.`,
-        ...(ind?.receivedMostReactionsFrom ? [`Biggest fan: ${ind.receivedMostReactionsFrom.name} (${fmtNum(ind.receivedMostReactionsFrom.count)} reactions)`] : []),
-        ...(ind?.reactedToMost ? [`Reacted to most: ${ind.reactedToMost.name} (${fmtNum(ind.reactedToMost.count)})`] : []),
+        ...(ind?.receivedMostReactionsFrom
+          ? [`Biggest fan: ${ind.receivedMostReactionsFrom.name} (${fmtNum(ind.receivedMostReactionsFrom.count)} reactions received)`]
+          : []),
+        ...(ind?.reactedToMost ? [`Reacted to most: ${ind.reactedToMost.name} (${fmtNum(ind.reactedToMost.count)} reactions made)`] : []),
       ],
+      sections: given.length > 1 ? [{ title: `${person.name}'s top reactions`, lines: given.map((e, k) => `#${k + 1}  ${e.emoji}: ${fmtNum(e.count)}`) }] : [],
     });
   }
 
@@ -496,9 +585,9 @@ export function buildPersonalCards(bundle: SnapshotBundle, personId: string): St
       big: fmtHour(hour),
       lines: [
         'peak hour',
-        `Favourite day: ${WEEKDAYS[day]}.`,
+        `Favorite day: ${WEEKDAYS[day]}.`,
         ...(f.night >= 0.05 ? [`${Math.round(f.night * 100)}% of their messages were sent between midnight and 5 AM.`] : []),
-        ...(partner ? [`Partner in crime: ${name(partner.personId)} (${fmtNum(partner.count)} back-and-forths).`] : []),
+        ...(partner ? [partnerLine(name(partner.personId), person.name, partner.count, bundle.duos?.[personId])] : []),
       ],
       note: personTimesNote(bundle, personId),
     });

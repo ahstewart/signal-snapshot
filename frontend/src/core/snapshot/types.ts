@@ -73,12 +73,16 @@ export interface SnapshotBundle {
     conversations: { id: string; name: string; memberCount: number }[];
     /** Award keys that get their own story card (max 5). Absent in older bundles: use the default. */
     featuredAwards?: string[];
+    /** The title of the quiz score card. Absent: "How well do you know the group?". */
+    quizTitle?: string;
   };
   people: SnapshotPerson[];
   analytics: AnalyticsData;
   cube: SnapshotCube;
   individual: Record<string, IndividualStatsData>;
   blurbs: Record<string, string>;
+  /** personId -> [their half, their partner's half] of a duo, e.g. ["Bonnie", "Clyde"]. Optional. */
+  duos?: Record<string, [string, string]>;
   /** personId -> signature words. Only present when the creator opted in and reviewed them. */
   words?: Record<string, { word: string; count: number }[]>;
   /** personId -> spirit unit, animal doppelgänger and words of wisdom. Only when the creator turned them on. */

@@ -4,7 +4,7 @@ import { CheckCircle as RightIcon, Cancel as WrongIcon, Image as ImageIcon, Info
 import type { SnapshotBundle } from '../core/snapshot/types';
 import { GRADIENTS } from './format';
 import { saveCardImage } from './shareCard';
-import { buildPersonalCards, buildStoryCards, cardLayout, isCompact, snapshotYear, type CardItem, type StoryCard, type StoryQuiz } from './storyCards';
+import { buildPersonalCards, buildStoryCards, cardLayout, isCompact, quizScoreCard, snapshotYear, type CardItem, type StoryCard, type StoryQuiz } from './storyCards';
 
 export { buildStoryCards, type StoryCard } from './storyCards';
 
@@ -263,7 +263,11 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
     if (!viewer) return out;
     const me = people.find((p) => p.id === viewer);
     const year = snapshotYear(bundle);
-    out.push(...buildPersonalCards(bundle, viewer), {
+    out.push(...buildPersonalCards(bundle, viewer));
+    // Their quiz results, to share with the group (once they've answered at least one).
+    const score = me && quizScoreCard(bundle, groupCards, picks, me.name);
+    if (score) out.push(score);
+    out.push({
       key: 'me-end',
       label: "That's a wrap",
       big: `See you in ${year ? Number(year) + 1 : 'the next one'}, ${me?.name ?? ''}`,
@@ -280,7 +284,7 @@ const StoryMode: React.FC<{ bundle: SnapshotBundle; onPickPerson: (personId: str
       ),
     });
     return out;
-  }, [bundle, groupCards, people, viewer, onPickPerson]);
+  }, [bundle, groupCards, people, viewer, onPickPerson, picks]);
 
   const go = useCallback((d: number) => setI((x) => Math.max(0, Math.min(cards.length - 1, x + d))), [cards.length]);
   useEffect(() => {

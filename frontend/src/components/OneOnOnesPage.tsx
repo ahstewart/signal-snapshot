@@ -137,7 +137,7 @@ const OneOnOnesPage: React.FC<OneOnOnesPageProps> = ({ conversations, filters, d
                     <TableCell align="right" sx={{ fontWeight: 'bold' }}>
                       Reactions given
                     </TableCell>
-                    <TableCell sx={{ fontWeight: 'bold' }}>Favourite reaction</TableCell>
+                    <TableCell sx={{ fontWeight: 'bold' }}>Favorite reaction</TableCell>
                     <TableCell sx={{ fontWeight: 'bold' }}>Reactions used</TableCell>
                   </TableRow>
                 </TableHead>

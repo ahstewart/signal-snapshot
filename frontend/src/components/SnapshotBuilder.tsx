@@ -66,6 +66,10 @@ interface BuilderSettings {
   excludedPeople?: string[];
   /** Real person id -> IANA zone, for people who live elsewhere: their hours and days are counted in it. */
   personTimeZones?: Record<string, string>;
+  /** Title of the quiz score card. */
+  quizTitle?: string;
+  /** Partner-in-crime duos, one per person in order: ["Bonnie", "Clyde"]. */
+  duos?: [string, string][];
   /** Award key -> renamed title/description for this Wrapped. */
   awardOverrides?: Record<string, { title?: string; description?: string }>;
   /** Awards with their own story card (max 5). Unset: the default pick. */
@@ -85,6 +89,14 @@ const TIME_ZONES: string[] = typeof Intl.supportedValuesOf === 'function' ? Intl
  */
 const LOCAL_AWARD_NAMES: AwardOverrides =
   Object.values(import.meta.glob<{ default: AwardOverrides }>('../local/award-names.json', { eager: true }))[0]?.default ?? {};
+
+/**
+ * More of the owner's defaults: src/local/wrapped-extras.json, { quizTitle?, duos?: [["Bonnie", "Clyde"], …] }.
+ * Each person gets the next duo, so their partner in crime reads "the Clyde to <name>'s Bonnie".
+ */
+const LOCAL_EXTRAS: { quizTitle?: string; duos?: [string, string][] } =
+  Object.values(import.meta.glob<{ default: { quizTitle?: string; duos?: [string, string][] } }>('../local/wrapped-extras.json', { eager: true }))[0]
+    ?.default ?? {};
 
 /**
  * The owner's own custom awards: src/local/custom-awards.json ([{ title, type, values, description?, suffix? }],
@@ -134,6 +146,8 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
     includeSignatureWords: false,
     excludedWords: [],
     awardOverrides: { ...LOCAL_AWARD_NAMES },
+    quizTitle: LOCAL_EXTRAS.quizTitle ?? '',
+    duos: LOCAL_EXTRAS.duos ?? [],
   });
   const [descOpen, setDescOpen] = useState<string[]>([]);
   const toggleFeatured = (key: string) =>
@@ -237,6 +251,8 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
     excludedPeople,
     awardOverrides: settings.awardOverrides,
     featuredAwards: featured,
+    quizTitle: settings.quizTitle,
+    duos: settings.duos,
   });
 
   const build = async () => {
@@ -388,6 +404,20 @@ const SnapshotBuilder: React.FC<Props> = ({ conversations, filters, periodLabel,
           </Grid>
           <Grid item xs={12} md={6}>
             <TextField fullWidth label="Subtitle (optional)" value={settings.subtitle} onChange={(e) => set('subtitle', e.target.value)} />
+          </Grid>
+          <Grid item xs={12} md={6}>
+            <TextField
+              fullWidth
+              label="Quiz score card title"
+              placeholder="How well do you know the group?"
+              value={settings.quizTitle ?? ''}
+              onChange={(e) => set('quizTitle', e.target.value)}
+              helperText={
+                settings.duos?.length
+                  ? `${settings.duos.length} partner-in-crime duos from your settings file, one per person.`
+                  : 'Shown after the viewer picks their name, if they answered any quizzes.'
+              }
+            />
           </Grid>
         </Grid>
       </Paper>

@@ -23,7 +23,8 @@ const strings = (v) =>
   typeof v === 'string' ? [v] : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => (SKIP.has(k) ? [] : strings(x))) : [];
 if (fs.existsSync(localDir)) {
   for (const f of fs.readdirSync(localDir).filter((n) => n.endsWith('.json'))) {
-    for (const t of strings(JSON.parse(fs.readFileSync(path.join(localDir, f), 'utf8')))) LOCAL.push(t);
+    // One or two characters ("p") give nothing away and occur in any bundle.
+    for (const t of strings(JSON.parse(fs.readFileSync(path.join(localDir, f), 'utf8')))) if (t.trim().length > 2) LOCAL.push(t);
   }
 }
 
